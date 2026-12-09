@@ -1,3 +1,4 @@
+
 -- GROWBLOX AUTO CHAT v1.0
 -- Client-side chat UI
 
