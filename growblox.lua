@@ -1,4 +1,3 @@
-
 -- GROWBLOX CHAT SCANNER V3
 -- Lightweight PlayerGui scanner
 
