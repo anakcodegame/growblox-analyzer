@@ -1,221 +1,182 @@
 
---========================================
--- GROWBLOX CHAT SCANNER v2
--- SCAN + COPY + MINIMIZE + CLOSE
---========================================
+-- GROWBLOX CHAT SCANNER V3
+-- Lightweight PlayerGui scanner
 
 local Players = game:GetService("Players")
-local CoreGui = game:GetService("CoreGui")
-
 local player = Players.LocalPlayer
 
--- GUI
-local gui = Instance.new("ScreenGui")
-gui.Name = "GrowBloxScannerV2"
-gui.ResetOnSpawn = false
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+-- Cleanup old GUI
+pcall(function()
+    local old = player.PlayerGui:FindFirstChild("GrowBloxScannerV3")
+    if old then old:Destroy() end
+end)
 
-local parentSuccess = pcall(function()
+local gui = Instance.new("ScreenGui")
+gui.Name = "GrowBloxScannerV3"
+gui.ResetOnSpawn = false
+
+local ok = pcall(function()
     gui.Parent = gethui()
 end)
 
-if not parentSuccess or not gui.Parent then
+if not ok or not gui.Parent then
     gui.Parent = player:WaitForChild("PlayerGui")
 end
 
--- MAIN FRAME
 local frame = Instance.new("Frame")
 frame.Parent = gui
-frame.Size = UDim2.fromOffset(350, 320)
-frame.Position = UDim2.new(0.5, -175, 0.5, -160)
-frame.BackgroundColor3 = Color3.fromRGB(25, 28, 39)
-frame.BorderSizePixel = 0
+frame.Size = UDim2.fromOffset(340, 300)
+frame.Position = UDim2.new(0.5, -170, 0.5, -150)
+frame.BackgroundColor3 = Color3.fromRGB(25,28,39)
 frame.Active = true
 frame.Draggable = true
 
-local corner = Instance.new("UICorner")
-corner.CornerRadius = UDim.new(0, 10)
-corner.Parent = frame
-
--- BUTTON FUNCTION
-local function makeButton(text, pos, size)
+local function makeButton(text, x, y, w)
     local b = Instance.new("TextButton")
     b.Parent = frame
-    b.Position = pos
-    b.Size = size
+    b.Position = UDim2.fromOffset(x,y)
+    b.Size = UDim2.fromOffset(w,32)
     b.Text = text
+    b.TextColor3 = Color3.new(1,1,1)
+    b.BackgroundColor3 = Color3.fromRGB(55,65,85)
     b.Font = Enum.Font.GothamBold
     b.TextSize = 12
-    b.TextColor3 = Color3.new(1, 1, 1)
-    b.BackgroundColor3 = Color3.fromRGB(55, 60, 80)
-    b.BorderSizePixel = 0
-
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, 6)
-    c.Parent = b
-
     return b
 end
 
--- TITLE
 local title = Instance.new("TextLabel")
 title.Parent = frame
-title.Position = UDim2.fromOffset(10, 5)
-title.Size = UDim2.fromOffset(210, 30)
-title.Text = "GROWBLOX CHAT SCANNER"
-title.Font = Enum.Font.GothamBold
-title.TextSize = 13
-title.TextColor3 = Color3.new(1, 1, 1)
+title.Position = UDim2.fromOffset(10,5)
+title.Size = UDim2.fromOffset(200,30)
+title.Text = "GROWBLOX CHAT SCANNER V3"
+title.TextColor3 = Color3.new(1,1,1)
 title.BackgroundTransparency = 1
-title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextSize = 12
 
--- TOP BUTTONS
-local minimize = makeButton(
-    "—",
-    UDim2.new(1, -75, 0, 5),
-    UDim2.fromOffset(30, 28)
-)
+local minimize = makeButton("—",255,5,30)
+local close = makeButton("X",295,5,30)
+local scan = makeButton("SCAN",10,43,155)
+local copy = makeButton("COPY",175,43,155)
 
-local close = makeButton(
-    "X",
-    UDim2.new(1, -38, 0, 5),
-    UDim2.fromOffset(30, 28)
-)
-
-close.BackgroundColor3 = Color3.fromRGB(160, 55, 55)
-
--- SCAN BUTTON
-local scan = makeButton(
-    "SCAN CHAT UI",
-    UDim2.fromOffset(10, 43),
-    UDim2.fromOffset(215, 35)
-)
-
--- COPY BUTTON
-local copy = makeButton(
-    "COPY",
-    UDim2.fromOffset(235, 43),
-    UDim2.fromOffset(105, 35)
-)
-
-copy.BackgroundColor3 = Color3.fromRGB(35, 125, 90)
-
--- OUTPUT
 local output = Instance.new("TextBox")
 output.Parent = frame
-output.Position = UDim2.fromOffset(10, 88)
-output.Size = UDim2.new(1, -20, 1, -100)
-output.BackgroundColor3 = Color3.fromRGB(15, 17, 25)
-output.TextColor3 = Color3.fromRGB(180, 240, 190)
-output.TextSize = 11
+output.Position = UDim2.fromOffset(10,85)
+output.Size = UDim2.fromOffset(320,205)
+output.BackgroundColor3 = Color3.fromRGB(12,15,23)
+output.TextColor3 = Color3.fromRGB(170,240,190)
 output.Font = Enum.Font.Code
+output.TextSize = 11
 output.TextXAlignment = Enum.TextXAlignment.Left
 output.TextYAlignment = Enum.TextYAlignment.Top
 output.TextWrapped = true
-output.TextEditable = false
-output.ClearTextOnFocus = false
 output.MultiLine = true
-output.Text = "Tekan SCAN CHAT UI untuk mulai."
+output.ClearTextOnFocus = false
+output.TextEditable = false
+output.Text = "Tekan SCAN untuk mulai."
 
-local outputCorner = Instance.new("UICorner")
-outputCorner.CornerRadius = UDim.new(0, 6)
-outputCorner.Parent = output
+local results = ""
+local scanning = false
 
--- SCAN FUNCTION
-local function scanChat()
-    local lines = {}
-    local roots = {
-        player:FindFirstChildOfClass("PlayerGui"),
-        CoreGui
-    }
+local function scanUI()
+    if scanning then return end
+    scanning = true
+    scan.Text = "SCANNING..."
 
-    local seen = {}
+    task.spawn(function()
+        local lines = {}
+        local count = 0
+        local root = player:FindFirstChildOfClass("PlayerGui")
 
-    for _, root in ipairs(roots) do
-        if root then
-            for _, obj in ipairs(root:GetDescendants()) do
-                if obj:IsA("TextBox") and not seen[obj] then
-                    seen[obj] = true
+        if not root then
+            results = "PlayerGui tidak ditemukan."
+            output.Text = results
+            scanning = false
+            scan.Text = "SCAN"
+            return
+        end
 
-                    local line = table.concat({
-                        "PATH: " .. obj:GetFullName(),
-                        "NAME: " .. obj.Name,
-                        "PLACEHOLDER: " .. obj.PlaceholderText,
-                        "VISIBLE: " .. tostring(obj.Visible),
-                        "SIZE: " .. tostring(obj.AbsoluteSize),
-                        "POSITION: " .. tostring(obj.AbsolutePosition),
-                        "TEXT: " .. obj.Text,
-                        "--------------------------"
-                    }, "\n")
+        local success, descendants = pcall(function()
+            return root:GetDescendants()
+        end)
 
-                    table.insert(lines, line)
-                    print(line)
+        if not success then
+            results = "Gagal membaca PlayerGui."
+        else
+            for i, obj in ipairs(descendants) do
+                if obj:IsA("TextBox") then
+                    count += 1
+
+                    if #lines < 60 then
+                        table.insert(lines,
+                            "[" .. count .. "] " ..
+                            obj:GetFullName() ..
+                            "\nPlaceholder: " .. obj.PlaceholderText ..
+                            "\nVisible: " .. tostring(obj.Visible) ..
+                            "\nSize: " .. tostring(obj.AbsoluteSize)
+                        )
+                    end
+                end
+
+                if i % 300 == 0 then
+                    output.Text = "Scanning... " ..
+                        i .. "/" .. #descendants ..
+                        "\nTextBox ditemukan: " .. count
+                    task.wait()
                 end
             end
-        end
-    end
 
-    if #lines == 0 then
-        output.Text = "Tidak ditemukan TextBox."
-    else
-        output.Text =
-            "GROWBLOX CHAT SCAN RESULTS\n" ..
-            "TOTAL: " .. #lines .. "\n\n" ..
-            table.concat(lines, "\n\n")
-    end
+            results =
+                "SCAN SELESAI\n" ..
+                "Objek diperiksa: " .. #descendants ..
+                "\nTextBox ditemukan: " .. count ..
+                "\n\n" .. table.concat(lines,"\n\n")
+
+            if count == 0 then
+                results ..= "\n\nTidak ada TextBox di PlayerGui."
+            end
+        end
+
+        output.Text = results
+        scan.Text = "SCAN"
+        scanning = false
+    end)
 end
 
--- SCAN CLICK
-scan.MouseButton1Click:Connect(function()
-    output.Text = "Scanning..."
-    task.wait()
-    scanChat()
-end)
+scan.MouseButton1Click:Connect(scanUI)
 
--- COPY CLICK
 copy.MouseButton1Click:Connect(function()
-    local clipboard = setclipboard or toclipboard
+    local fn = setclipboard or toclipboard
 
-    if not clipboard then
-        output.Text = output.Text ..
-            "\n\n[Clipboard tidak didukung executor]"
+    if not fn then
+        output.Text = results .. "\n\nClipboard tidak didukung."
         return
     end
 
     local success = pcall(function()
-        clipboard(output.Text)
+        fn(results ~= "" and results or output.Text)
     end)
 
-    if success then
-        copy.Text = "COPIED!"
-        task.delay(1.5, function()
-            if copy.Parent then
-                copy.Text = "COPY"
-            end
-        end)
-    else
-        copy.Text = "FAILED"
-    end
+    copy.Text = success and "COPIED!" or "FAILED!"
+    task.delay(1.5,function()
+        if copy.Parent then copy.Text = "COPY" end
+    end)
 end)
 
--- MINIMIZE
 local minimized = false
 
 minimize.MouseButton1Click:Connect(function()
     minimized = not minimized
-
     scan.Visible = not minimized
     copy.Visible = not minimized
     output.Visible = not minimized
 
     frame.Size = minimized
-        and UDim2.fromOffset(350, 40)
-        or UDim2.fromOffset(350, 320)
+        and UDim2.fromOffset(340,40)
+        or UDim2.fromOffset(340,300)
 end)
 
--- CLOSE
 close.MouseButton1Click:Connect(function()
     gui:Destroy()
 end)
 
-print("[GrowBlox Scanner v2] Loaded!")
+print("GrowBlox Scanner V3 Loaded")
