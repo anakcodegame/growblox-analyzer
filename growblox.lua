@@ -1,277 +1,144 @@
--- GROWBLOX FULL INSPECTOR V10
--- FULL PLAYERGUI SCANNER
--- GUI ONLY - READ ONLY
+-- GROWBLOX FULL CHAT SCANNER
+-- Satu tombol: FULL SCAN
+-- Hanya inspeksi objek yang bisa diakses, tidak mengirim pesan.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
-local old = playerGui:FindFirstChild("GrowBloxFullInspectorV10")
-if old then old:Destroy() end
-
 local gui = Instance.new("ScreenGui")
-gui.Name = "GrowBloxFullInspectorV10"
+gui.Name = "GrowBloxFullScanner"
 gui.ResetOnSpawn = false
-gui.DisplayOrder = 999999
 gui.Parent = playerGui
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.fromOffset(390, 480)
-frame.Position = UDim2.new(0.5, -195, 0.5, -240)
-frame.BackgroundColor3 = Color3.fromRGB(25, 27, 36)
-frame.BorderSizePixel = 0
+frame.Size = UDim2.new(0, 420, 0, 390)
+frame.Position = UDim2.new(0.5, -210, 0.5, -195)
+frame.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
 frame.Parent = gui
 
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -90, 0, 35)
-title.Position = UDim2.fromOffset(10, 0)
+title.Size = UDim2.new(1, -12, 0, 35)
+title.Position = UDim2.fromOffset(6, 4)
 title.BackgroundTransparency = 1
-title.Text = "GROWBLOX FULL INSPECTOR V10"
-title.TextColor3 = Color3.new(1,1,1)
-title.TextSize = 14
-title.Font = Enum.Font.GothamBold
+title.Text = "GROWBLOX FULL CHAT SCANNER"
+title.TextColor3 = Color3.new(1, 1, 1)
 title.Parent = frame
 
-local function makeButton(name, text, x, y, w, parent)
-    local b = Instance.new("TextButton")
-    b.Name = name
-    b.Size = UDim2.fromOffset(w, 30)
-    b.Position = UDim2.fromOffset(x, y)
-    b.Text = text
-    b.TextSize = 12
-    b.Font = Enum.Font.GothamBold
-    b.TextColor3 = Color3.new(1,1,1)
-    b.BackgroundColor3 = Color3.fromRGB(55, 65, 85)
-    b.Parent = parent
-    return b
-end
+local scan = Instance.new("TextButton")
+scan.Size = UDim2.new(1, -16, 0, 38)
+scan.Position = UDim2.fromOffset(8, 42)
+scan.Text = "FULL SCAN"
+scan.Parent = frame
 
-local minimize = makeButton("Minimize", "-", 320, 3, 27, frame)
-local close = makeButton("Close", "X", 353, 3, 27, frame)
+local copy = Instance.new("TextButton")
+copy.Size = UDim2.new(0.48, -8, 0, 32)
+copy.Position = UDim2.fromOffset(8, 350)
+copy.Text = "COPY"
+copy.Parent = frame
 
-local scanFull = makeButton("FullScan", "FULL SCAN", 10, 40, 115, frame)
-local scanChat = makeButton("ChatScan", "CHAT SCAN", 135, 40, 115, frame)
-local scanInput = makeButton("InputScan", "TEXTBOX SCAN", 260, 40, 120, frame)
+local close = Instance.new("TextButton")
+close.Size = UDim2.new(0.48, -8, 0, 32)
+close.Position = UDim2.new(0.52, 0, 0, 350)
+close.Text = "CLOSE"
+close.Parent = frame
 
-local scanScripts = makeButton("ScriptScan", "SCRIPT SCAN", 10, 76, 115, frame)
-local scanButtons = makeButton("ButtonScan", "BUTTON SCAN", 135, 76, 115, frame)
-local scanRemotes = makeButton("RemoteScan", "REMOTE SCAN", 260, 76, 120, frame)
-
-local copy = makeButton("Copy", "COPY ALL RESULTS", 10, 112, 370, frame)
-
-local status = Instance.new("TextLabel")
-status.Size = UDim2.new(1, -20, 0, 22)
-status.Position = UDim2.fromOffset(10, 145)
-status.BackgroundTransparency = 1
-status.Text = "Status: Ready"
-status.TextColor3 = Color3.fromRGB(120, 220, 150)
-status.TextXAlignment = Enum.TextXAlignment.Left
-status.Parent = frame
-
-local output = Instance.new("ScrollingFrame")
-output.Size = UDim2.new(1, -20, 1, -180)
-output.Position = UDim2.fromOffset(10, 170)
-output.BackgroundColor3 = Color3.fromRGB(15, 17, 24)
-output.BorderSizePixel = 0
-output.ScrollBarThickness = 7
-output.CanvasSize = UDim2.new()
+local output = Instance.new("TextBox")
+output.Size = UDim2.new(1, -16, 0, 258)
+output.Position = UDim2.fromOffset(8, 86)
+output.BackgroundColor3 = Color3.fromRGB(12, 12, 17)
+output.TextColor3 = Color3.fromRGB(210, 240, 210)
+output.TextXAlignment = Enum.TextXAlignment.Left
+output.TextYAlignment = Enum.TextYAlignment.Top
+output.TextWrapped = false
+output.MultiLine = true
+output.ClearTextOnFocus = false
+output.TextEditable = false
+output.Text = "Tekan FULL SCAN untuk mulai."
 output.Parent = frame
 
-local result = Instance.new("TextLabel")
-result.Size = UDim2.new(1, -15, 0, 100)
-result.Position = UDim2.fromOffset(7, 5)
-result.BackgroundTransparency = 1
-result.TextColor3 = Color3.fromRGB(220, 230, 240)
-result.TextSize = 11
-result.TextXAlignment = Enum.TextXAlignment.Left
-result.TextYAlignment = Enum.TextYAlignment.Top
-result.TextWrapped = true
-result.Font = Enum.Font.Code
-result.Parent = output
+local function fullScan()
+    local lines = {}
+    local function add(s)
+        table.insert(lines, tostring(s))
+    end
 
-local results = {}
-
-local function add(text)
-    table.insert(results, tostring(text))
-end
-
-local function path(obj)
-    local ok, value = pcall(function()
-        return obj:GetFullName()
-    end)
-    return ok and value or obj.Name
-end
-
-local function scan(mode)
-    results = {}
-
-    add("GROWBLOX FULL INSPECTION V10")
-    add("============================")
-    add("MODE: " .. mode)
-    add("PLAYER: " .. player.Name)
+    add("=== GROWBLOX FULL CHAT SCAN ===")
+    add("Player: " .. player.Name)
     add("")
 
-    local count = 0
+    local guiObjects = {}
+    local scripts = {}
+    local remotes = {}
 
-    local function record(obj)
-        local class = obj.ClassName
-        local name = obj.Name
-        local fullPath = path(obj)
-        local lower = (name .. " " .. fullPath):lower()
-
-        local include = false
-        local detail = ""
-
-        if mode == "FULL" then
-            include = true
-
-        elseif mode == "CHAT" then
-            include = lower:find("chat")
-                or lower:find("message")
-                or lower:find("console")
-                or lower:find("bubble")
-                or lower:find("input")
-
-        elseif mode == "TEXTBOX" then
-            include = obj:IsA("TextBox")
-
-        elseif mode == "BUTTON" then
-            include = obj:IsA("GuiButton")
-            if include then
-                pcall(function()
-                    detail = " TEXT=" .. tostring(obj.Text)
-                end)
+    for _, obj in ipairs(playerGui:GetDescendants()) do
+        if obj:IsA("GuiObject") then
+            local n = obj.Name:lower()
+            if n:find("chat") or n:find("console")
+                or n:find("input") or n:find("field")
+                or n:find("send") or n:find("message")
+                or n:find("button") then
+                table.insert(guiObjects, obj)
             end
-
-        elseif mode == "SCRIPT" then
-            include = obj:IsA("LocalScript")
-                or obj:IsA("ModuleScript")
-
-        elseif mode == "REMOTE" then
-            include = obj:IsA("RemoteEvent")
-                or obj:IsA("RemoteFunction")
-                or obj:IsA("UnreliableRemoteEvent")
         end
 
-        if include then
-            count += 1
-            add("[" .. count .. "] " .. class)
-            add("NAME: " .. name)
-            add("PATH: " .. fullPath)
-
-            if obj:IsA("GuiObject") then
-                add("VISIBLE: " .. tostring(obj.Visible))
-            end
-
-            if detail ~= "" then
-                add(detail)
-            end
-
-            if obj:IsA("TextBox") then
-                add("TEXT: " .. tostring(obj.Text))
-                add("PLACEHOLDER: " .. tostring(obj.PlaceholderText))
-            end
-
-            add("----------------------------")
+        if obj:IsA("LocalScript") or obj:IsA("ModuleScript") then
+            table.insert(scripts, obj)
         end
     end
 
-    local roots = {}
+    add("=== CHAT UI OBJECTS ===")
+    for _, obj in ipairs(guiObjects) do
+        add(obj.ClassName .. " | " .. obj:GetFullName())
 
-    if mode == "FULL" or mode == "CHAT"
-        or mode == "TEXTBOX" or mode == "BUTTON"
-        or mode == "SCRIPT" then
-
-        table.insert(roots, playerGui)
-    end
-
-    if mode == "REMOTE" then
-        table.insert(roots, game:GetService("ReplicatedStorage"))
-    end
-
-    for _, root in ipairs(roots) do
-        record(root)
-
-        for _, obj in ipairs(root:GetDescendants()) do
-            record(obj)
+        if obj:IsA("TextBox") then
+            add("  Text: " .. obj.Text)
+            add("  Visible: " .. tostring(obj.Visible))
+            add("  Active: " .. tostring(obj.Active))
+        elseif obj:IsA("TextButton") then
+            add("  Text: " .. obj.Text)
+            add("  Visible: " .. tostring(obj.Visible))
         end
     end
 
     add("")
-    add("SCAN FINISHED")
-    add("TOTAL OBJECTS: " .. count)
-    add("============================")
+    add("=== GUI SCRIPTS (METADATA ONLY) ===")
+    for _, obj in ipairs(scripts) do
+        add(obj.ClassName .. " | " .. obj:GetFullName())
+    end
 
-    result.Text = table.concat(results, "\n")
-    result.Size = UDim2.new(
-        1, -15,
-        0, math.max(100, #results * 14)
-    )
-    output.CanvasSize = UDim2.new(
-        0, 0, 0, result.Size.Y.Offset + 15
-    )
+    add("")
+    add("=== REPLICATED STORAGE REMOTES ===")
+    for _, obj in ipairs(ReplicatedStorage:GetDescendants()) do
+        if obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") then
+            table.insert(remotes, obj)
+        end
+    end
 
-    status.Text = "Status: Selesai - " .. count .. " objek"
+    for _, obj in ipairs(remotes) do
+        add(obj.ClassName .. " | " .. obj:GetFullName())
+    end
+
+    add("")
+    add("=== SCAN FINISHED ===")
+    add("Jumlah UI terkait: " .. #guiObjects)
+    add("Jumlah script GUI: " .. #scripts)
+    add("Jumlah remote: " .. #remotes)
+    add("Catatan: daftar remote bukan bukti bahwa remote tersebut mengirim chat.")
+
+    output.Text = table.concat(lines, "\n")
 end
 
-scanFull.MouseButton1Click:Connect(function()
-    status.Text = "Scanning..."
-    scan("FULL")
-end)
-
-scanChat.MouseButton1Click:Connect(function()
-    status.Text = "Scanning chat..."
-    scan("CHAT")
-end)
-
-scanInput.MouseButton1Click:Connect(function()
-    status.Text = "Scanning TextBox..."
-    scan("TEXTBOX")
-end)
-
-scanScripts.MouseButton1Click:Connect(function()
-    status.Text = "Scanning scripts..."
-    scan("SCRIPT")
-end)
-
-scanButtons.MouseButton1Click:Connect(function()
-    status.Text = "Scanning buttons..."
-    scan("BUTTON")
-end)
-
-scanRemotes.MouseButton1Click:Connect(function()
-    status.Text = "Scanning visible remotes..."
-    scan("REMOTE")
-end)
+scan.MouseButton1Click:Connect(fullScan)
 
 copy.MouseButton1Click:Connect(function()
     if setclipboard then
-        setclipboard(result.Text)
-        status.Text = "Hasil berhasil disalin!"
-    else
-        status.Text = "Clipboard tidak tersedia"
+        setclipboard(output.Text)
     end
-end)
-
-local minimized = false
-
-minimize.MouseButton1Click:Connect(function()
-    minimized = not minimized
-
-    for _, child in ipairs(frame:GetChildren()) do
-        if child ~= title and child ~= minimize
-            and child ~= close then
-            child.Visible = not minimized
-        end
-    end
-
-    frame.Size = minimized
-        and UDim2.fromOffset(390, 38)
-        or UDim2.fromOffset(390, 480)
 end)
 
 close.MouseButton1Click:Connect(function()
     gui:Destroy()
 end)
-
-scan("CHAT")
