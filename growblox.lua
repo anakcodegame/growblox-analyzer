@@ -1,382 +1,195 @@
 
--- GROWBLOX FULL INSPECTOR V2
--- Android Executor
--- Compact GUI | Draggable | Copy | Minimize | Close
--- One-pass client-side scan
-
+-- GrowScan Monitor | UI inspection only
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 
--- GUI parent compatibility
-local function getParent()
-    if type(gethui) == "function" then
-        local ok, result = pcall(gethui)
-        if ok and result then return result end
-    end
-
-    return player:WaitForChild("PlayerGui")
-end
-
-local parent = getParent()
+local old
+pcall(function()
+    old = (gethui and gethui()) or game:GetService("CoreGui")
+end)
+old = old or player:WaitForChild("PlayerGui")
 
 pcall(function()
-    local old = parent:FindFirstChild("GrowBloxInspectorV2")
-    if old then old:Destroy() end
+    local existing = old:FindFirstChild("GrowScanMonitor")
+    if existing then existing:Destroy() end
 end)
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "GrowBloxInspectorV2"
+gui.Name = "GrowScanMonitor"
 gui.ResetOnSpawn = false
-gui.DisplayOrder = 999999
-gui.Parent = parent
+gui.Parent = old
 
-local function make(class, props, target)
+local main = Instance.new("Frame")
+main.Size = UDim2.fromOffset(340, 370)
+main.Position = UDim2.new(0.5, -170, 0.5, -185)
+main.BackgroundColor3 = Color3.fromRGB(25, 27, 33)
+main.BorderSizePixel = 0
+main.Parent = gui
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 9)
+
+local function make(class, parent, props)
     local obj = Instance.new(class)
-    for k,v in pairs(props) do
-        pcall(function()
-            obj[k] = v
-        end)
-    end
-    obj.Parent = target
+    for k,v in pairs(props) do obj[k] = v end
+    obj.Parent = parent
     return obj
 end
 
-local main = make("Frame", {
-    Size = UDim2.fromOffset(300, 250),
-    Position = UDim2.new(0.5,-150,0.5,-125),
-    BackgroundColor3 = Color3.fromRGB(25,27,34),
-    BorderSizePixel = 0,
-    Active = true
-}, gui)
-
-make("UICorner", {
-    CornerRadius = UDim.new(0,8)
-}, main)
-
-local header = make("TextLabel", {
-    Size = UDim2.new(1,-100,0,30),
-    Position = UDim2.fromOffset(8,0),
-    BackgroundTransparency = 1,
-    Text = "GROWBLOX INSPECTOR V2",
+local header = make("TextButton", main, {
+    Size = UDim2.new(1, 0, 0, 34),
+    BackgroundColor3 = Color3.fromRGB(42, 47, 58),
+    Text = "GROWSCAN MONITOR",
     TextColor3 = Color3.new(1,1,1),
-    TextSize = 12,
     Font = Enum.Font.GothamBold,
-    TextXAlignment = Enum.TextXAlignment.Left
-}, main)
+    TextSize = 13,
+    AutoButtonColor = false
+})
+Instance.new("UICorner", header).CornerRadius = UDim.new(0, 8)
 
-local function button(text, pos, size, target)
-    local b = make("TextButton", {
-        Position = pos,
-        Size = size,
-        BackgroundColor3 = Color3.fromRGB(48,53,66),
-        Text = text,
-        TextColor3 = Color3.new(1,1,1),
-        TextSize = 11,
-        Font = Enum.Font.GothamBold,
-        BorderSizePixel = 0
-    }, target)
-
-    make("UICorner", {
-        CornerRadius = UDim.new(0,5)
-    }, b)
-
-    return b
-end
-
-local minimize = button("_",
-    UDim2.new(1,-57,0,4),
-    UDim2.fromOffset(24,22),main)
-
-local close = button("X",
-    UDim2.new(1,-29,0,4),
-    UDim2.fromOffset(24,22),main)
-
-local scan = button("FULL SCAN",
-    UDim2.fromOffset(8,34),
-    UDim2.new(1,-16,0,30),main)
-
-scan.BackgroundColor3 = Color3.fromRGB(25,110,180)
-
-local copy = button("COPY ALL",
-    UDim2.fromOffset(8,69),
-    UDim2.new(1,-16,0,27),main)
-
-local status = make("TextLabel", {
-    Position = UDim2.fromOffset(9,99),
-    Size = UDim2.new(1,-18,0,19),
-    BackgroundTransparency = 1,
-    Text = "Ready",
-    TextColor3 = Color3.fromRGB(190,205,220),
-    TextSize = 10,
-    Font = Enum.Font.Gotham,
-    TextXAlignment = Enum.TextXAlignment.Left
-}, main)
-
-local output = make("TextBox", {
-    Position = UDim2.fromOffset(8,121),
-    Size = UDim2.new(1,-16,1,-129),
-    BackgroundColor3 = Color3.fromRGB(13,15,20),
-    TextColor3 = Color3.fromRGB(215,225,235),
-    TextSize = 10,
+local output = make("TextBox", main, {
+    Position = UDim2.fromOffset(8, 42),
+    Size = UDim2.new(1, -16, 1, -94),
+    BackgroundColor3 = Color3.fromRGB(15, 17, 22),
+    TextColor3 = Color3.fromRGB(220, 225, 235),
+    Text = "Tekan FULL SCAN untuk memeriksa panel.",
     Font = Enum.Font.Code,
+    TextSize = 11,
     TextXAlignment = Enum.TextXAlignment.Left,
     TextYAlignment = Enum.TextYAlignment.Top,
-    TextWrapped = false,
-    MultiLine = true,
+    TextWrapped = true,
     ClearTextOnFocus = false,
-    TextEditable = true,
-    Text = "Press FULL SCAN to begin."
-}, main)
+    MultiLine = true
+})
+Instance.new("UICorner", output).CornerRadius = UDim.new(0, 6)
 
-make("UICorner", {
-    CornerRadius = UDim.new(0,5)
-}, output)
+local function button(text, x, width, color)
+    return make("TextButton", main, {
+        Position = UDim2.new(0, x, 1, -43),
+        Size = UDim2.fromOffset(width, 34),
+        BackgroundColor3 = color,
+        Text = text,
+        TextColor3 = Color3.new(1,1,1),
+        Font = Enum.Font.GothamBold,
+        TextSize = 11
+    })
+end
 
--- Dragging helper
-local function draggable(frame, handle)
-    local dragging = false
-    local startInput
-    local startPosition
+local scanBtn = button("FULL SCAN", 8, 105, Color3.fromRGB(35, 115, 85))
+local copyBtn = button("COPY", 119, 65, Color3.fromRGB(55, 90, 145))
+local minBtn = button("MIN", 190, 55, Color3.fromRGB(90, 90, 105))
+local closeBtn = button("CLOSE", 251, 81, Color3.fromRGB(145, 55, 55))
 
+local minimized = make("TextButton", gui, {
+    Size = UDim2.fromOffset(165, 32),
+    Position = UDim2.new(0.5, -82, 0, 60),
+    BackgroundColor3 = Color3.fromRGB(42, 47, 58),
+    Text = "GROWSCAN  |  TAP TO OPEN",
+    TextColor3 = Color3.new(1,1,1),
+    Font = Enum.Font.GothamBold,
+    TextSize = 10,
+    Visible = false
+})
+Instance.new("UICorner", minimized).CornerRadius = UDim.new(0, 8)
+
+-- Drag support for both main window and minimized bar
+local function makeDraggable(target, handle)
+    local dragging, startPos, startInput, origin
     handle.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.Touch
-        or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
             dragging = true
             startInput = input.Position
-            startPosition = frame.Position
+            origin = target.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
         end
     end)
-
     UIS.InputChanged:Connect(function(input)
-        if dragging and (
-            input.UserInputType == Enum.UserInputType.Touch
-            or input.UserInputType == Enum.UserInputType.MouseMovement
-        ) then
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch) then
             local delta = input.Position - startInput
-            frame.Position = UDim2.new(
-                startPosition.X.Scale,
-                startPosition.X.Offset + delta.X,
-                startPosition.Y.Scale,
-                startPosition.Y.Offset + delta.Y
+            target.Position = UDim2.new(
+                origin.X.Scale, origin.X.Offset + delta.X,
+                origin.Y.Scale, origin.Y.Offset + delta.Y
             )
         end
     end)
-
-    UIS.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.Touch
-        or input.UserInputType == Enum.UserInputType.MouseButton1 then
-            dragging = false
-        end
-    end)
 end
 
-draggable(main,header)
+makeDraggable(main, header)
+makeDraggable(minimized, minimized)
 
--- Minimized draggable bar
-local bar = button("GROWBLOX +",
-    UDim2.new(0,12,0.5,0),
-    UDim2.fromOffset(130,30),gui)
-
-bar.Visible = false
-draggable(bar,bar)
-
-minimize.MouseButton1Click:Connect(function()
-    main.Visible = false
-    bar.Visible = true
-end)
-
-bar.MouseButton1Click:Connect(function()
-    bar.Visible = false
-    main.Visible = true
-end)
-
-close.MouseButton1Click:Connect(function()
-    gui:Destroy()
-end)
-
--- Scanner
-local busy = false
-local resultText = ""
-
-local keywords = {
-    "block","tile","place","break","destroy","mine",
-    "collect","drop","pickup","loot","inventory","item",
-    "backpack","hotbar","slot","world","grid","remote",
-    "plant","seed","harvest","farm","build","tool",
-    "interact","action","prompt","click"
-}
-
-local function matches(name)
-    name = string.lower(name)
-
-    for _, word in ipairs(keywords) do
-        if string.find(name,word,1,true) then
-            return true
-        end
-    end
-
-    return false
-end
-
-local function scanGame()
-    local lines = {}
-    local counts = {}
-    local matchesCount = 0
-    local errors = 0
-    local outputLimit = 6000
-
-    local function add(s)
-        if #lines < outputLimit then
-            lines[#lines+1] = tostring(s)
-        end
-    end
-
-    add("=== GROWBLOX CLIENT INSPECTION ===")
-    add("Player: "..player.Name)
-    add("Time: "..os.date("%Y-%m-%d %H:%M:%S"))
-    add("")
-
-    status.Text = "Getting accessible objects..."
-
-    local ok, objects = pcall(function()
-        return game:GetDescendants()
-    end)
-
-    if not ok then
-        return "ERROR: "..tostring(objects)
-    end
-
-    add("Total accessible instances: "..#objects)
-    add("")
-    add("=== MATCHING OBJECTS ===")
-
-    local total = #objects
-
-    for i,obj in ipairs(objects) do
-        local success = pcall(function()
-            local class = obj.ClassName
-            counts[class] = (counts[class] or 0) + 1
-
-            local isRelevant =
-                class == "RemoteEvent"
-                or class == "RemoteFunction"
-                or class == "UnreliableRemoteEvent"
-                or class == "BindableEvent"
-                or class == "BindableFunction"
-                or class == "Tool"
-                or class == "ProximityPrompt"
-                or class == "ClickDetector"
-                or class == "LocalScript"
-                or class == "ModuleScript"
-                or matches(obj.Name)
-
-            if isRelevant then
-                matchesCount = matchesCount + 1
-                add("["..class.."] "..obj:GetFullName())
-            end
-        end)
-
-        if not success then
-            errors = errors + 1
-        end
-
-        if i % 100 == 0 then
-            status.Text = "Scanning "..i.." / "..total
-            task.wait()
-        end
-    end
-
-    add("")
-    add("=== CLASS COUNTS ===")
-
-    for class,amount in pairs(counts) do
-        add(class..": "..amount)
-    end
-
-    add("")
-    add("=== PLAYER INVENTORY ===")
-
-    local backpack = player:FindFirstChild("Backpack")
-
-    if backpack then
-        for _,obj in ipairs(backpack:GetChildren()) do
-            add("["..obj.ClassName.."] "..obj.Name)
-        end
-    else
-        add("Backpack not found.")
-    end
-
-    local character = player.Character
-
-    if character then
-        add("")
-        add("=== CHARACTER TOOLS ===")
-
-        for _,obj in ipairs(character:GetChildren()) do
-            if obj:IsA("Tool") then
-                add("[Tool] "..obj.Name)
-            end
-        end
-    end
-
-    add("")
-    add("=== SUMMARY ===")
-    add("Total objects: "..total)
-    add("Matching objects: "..matchesCount)
-    add("Errors: "..errors)
-    add("Output line limit: "..outputLimit)
-    add("Client-visible objects only.")
-    add("Server-only code and event listeners are not exposed.")
-    add("=== END ===")
-
-    return table.concat(lines,"\n")
-end
-
-scan.MouseButton1Click:Connect(function()
-    if busy then return end
-
-    busy = true
-    scan.Text = "SCANNING..."
-    status.Text = "Starting scan..."
-
-    task.spawn(function()
-        local ok,result = pcall(scanGame)
-
-        if ok then
-            resultText = result
-            output.Text = result
-            status.Text = "Complete: "..#result.." characters"
-        else
-            resultText = "SCAN ERROR:\n"..tostring(result)
-            output.Text = resultText
-            status.Text = "Scan error - see output"
-        end
-
-        scan.Text = "FULL SCAN"
-        busy = false
-    end)
-end)
-
-copy.MouseButton1Click:Connect(function()
-    if resultText == "" then
-        status.Text = "Run FULL SCAN first."
+local function scanPanel(root, label, lines)
+    table.insert(lines, "\n===== " .. label .. " =====")
+    if not root then
+        table.insert(lines, "Panel tidak ditemukan.")
         return
     end
 
+    local descendants = root:GetDescendants()
+    table.insert(lines, "Jumlah descendant: " .. #descendants)
+
+    for _, obj in ipairs(descendants) do
+        local info = obj:GetFullName() .. " [" .. obj.ClassName .. "]"
+        if obj:IsA("TextLabel") or obj:IsA("TextButton")
+        or obj:IsA("TextBox") then
+            info = info .. " Text=\"" .. obj.Text:sub(1, 100) .. "\""
+        elseif obj:IsA("ImageLabel") or obj:IsA("ImageButton") then
+            info = info .. " Image=\"" .. tostring(obj.Image) .. "\""
+        end
+        table.insert(lines, info)
+    end
+end
+
+local function fullScan()
+    output.Text = "Memindai panel..."
+    task.wait()
+
+    local lines = {}
+    local pg = player:FindFirstChild("PlayerGui")
+    local menu = pg and pg:FindFirstChild("MenuGui")
+    local growScan = menu and menu:FindFirstChild("GrowScan")
+    local area = growScan and growScan:FindFirstChild("Area")
+    local panel = area and area:FindFirstChild("Panel")
+
+    scanPanel(panel and panel:FindFirstChild("WorldBlocks"),
+        "WORLDBLOCKS", lines)
+    scanPanel(panel and panel:FindFirstChild("FloatingItems"),
+        "FLOATINGITEMS", lines)
+
+    table.insert(lines, 1, "GROWSCAN MONITOR REPORT")
+    table.insert(lines, 2, "Waktu: " .. os.date("%H:%M:%S"))
+    output.Text = table.concat(lines, "\n")
+end
+
+scanBtn.MouseButton1Click:Connect(fullScan)
+
+copyBtn.MouseButton1Click:Connect(function()
     local copied = false
-
-    if type(setclipboard) == "function" then
-        copied = pcall(setclipboard,resultText)
-    elseif type(toclipboard) == "function" then
-        copied = pcall(toclipboard,resultText)
+    if setclipboard then
+        copied = pcall(setclipboard, output.Text)
     end
-
-    if copied then
-        status.Text = "Copied all results!"
-    else
-        status.Text = "Select output and copy manually."
-    end
+    copyBtn.Text = copied and "COPIED!" or "NO CLIP"
+    task.delay(1.5, function()
+        if copyBtn.Parent then copyBtn.Text = "COPY" end
+    end)
 end)
 
-print("GrowBlox Inspector V2 loaded.")
+minBtn.MouseButton1Click:Connect(function()
+    main.Visible = false
+    minimized.Visible = true
+end)
+
+minimized.MouseButton1Click:Connect(function()
+    minimized.Visible = false
+    main.Visible = true
+end)
+
+closeBtn.MouseButton1Click:Connect(function()
+    gui:Destroy()
+end)
+
+fullScan()
