@@ -1,4 +1,3 @@
-
 -- GrowScan List Inspector | read-only
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
