@@ -1,4 +1,3 @@
-
 -- GROWBLOX AUTO CHAT v2
 -- UI chat detection; no hidden RemoteEvent.
 
