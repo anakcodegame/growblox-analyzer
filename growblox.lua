@@ -1,232 +1,136 @@
 
---[[
-    GROWBLOX ITEM ANALYZER v2.0
-    Read-only client-visible inspection
-    Does not modify game state.
-]]
+-- GROWBLOX AUTO CHAT v1.0
+-- Client-side chat UI
 
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
+local TextChatService = game:GetService("TextChatService")
 
-local Player = Players.LocalPlayer
-local Results = {}
-local Seen = {}
-local Scanned = 0
-local MAX_RESULTS = 3000
+local player = Players.LocalPlayer
+local running = false
+local delayTime = 5
+local message = "Hello GrowBlox!"
 
-local function safeName(obj)
-    local ok, result = pcall(function()
-        return obj:GetFullName()
-    end)
-    return ok and result or obj.Name
-end
+local gui = Instance.new("ScreenGui")
+gui.Name = "GrowBloxAutoChat"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
 
-local function clean(value)
-    local s = tostring(value)
-    s = s:gsub("[\r\n]", " ")
-    return s:sub(1, 250)
-end
+local frame = Instance.new("Frame")
+frame.Size = UDim2.fromOffset(280, 190)
+frame.Position = UDim2.new(0.5, -140, 0.5, -95)
+frame.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
+frame.BorderSizePixel = 0
+frame.Parent = gui
 
-local function isInterestingKey(key)
-    key = string.lower(tostring(key))
-    local words = {
-        "item", "id", "name", "rarity", "type",
-        "category", "seed", "block", "price",
-        "level", "amount", "count", "texture",
-        "image", "icon", "grow", "trade",
-        "description", "value"
-    }
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = frame
 
-    for _, word in ipairs(words) do
-        if key:find(word, 1, true) then
-            return true
-        end
-    end
-    return false
-end
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 32)
+title.BackgroundTransparency = 1
+title.Text = "GROWBLOX AUTO CHAT"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 14
+title.Parent = frame
 
-local function isItemContext(path)
-    local p = string.lower(path)
-    local words = {
-        "item", "catalog", "database", "inventory",
-        "backpack", "seed", "block", "crop",
-        "shop", "trade", "collection", "itemdata"
-    }
+local input = Instance.new("TextBox")
+input.Position = UDim2.fromOffset(12, 42)
+input.Size = UDim2.new(1, -24, 0, 35)
+input.BackgroundColor3 = Color3.fromRGB(48, 48, 58)
+input.TextColor3 = Color3.new(1, 1, 1)
+input.PlaceholderText = "Masukkan pesan..."
+input.Text = message
+input.ClearTextOnFocus = false
+input.Font = Enum.Font.Gotham
+input.TextSize = 13
+input.Parent = frame
 
-    for _, word in ipairs(words) do
-        if p:find(word, 1, true) then
-            return true
-        end
-    end
-    return false
-end
+local delayBox = Instance.new("TextBox")
+delayBox.Position = UDim2.fromOffset(12, 85)
+delayBox.Size = UDim2.fromOffset(100, 30)
+delayBox.BackgroundColor3 = Color3.fromRGB(48, 48, 58)
+delayBox.TextColor3 = Color3.new(1, 1, 1)
+delayBox.Text = "5"
+delayBox.PlaceholderText = "Delay"
+delayBox.Font = Enum.Font.Gotham
+delayBox.TextSize = 13
+delayBox.Parent = frame
 
-local function addRecord(obj, source)
-    if #Results >= MAX_RESULTS then
-        return
-    end
+local status = Instance.new("TextLabel")
+status.Position = UDim2.fromOffset(120, 85)
+status.Size = UDim2.fromOffset(148, 30)
+status.BackgroundTransparency = 1
+status.Text = "Status: OFF"
+status.TextColor3 = Color3.fromRGB(255, 100, 100)
+status.Font = Enum.Font.Gotham
+status.TextSize = 12
+status.Parent = frame
 
-    local path = safeName(obj)
-    local attributes = {}
+local function sendMessage()
+    local text = input.Text
+    if text == "" then return end
 
-    local ok, attrs = pcall(function()
-        return obj:GetAttributes()
-    end)
+    local channels = TextChatService:FindFirstChild("TextChannels")
+    local channel = channels and channels:FindFirstChild("RBXGeneral")
 
-    if ok then
-        for key, value in pairs(attrs) do
-            if isInterestingKey(key) then
-                attributes[#attributes + 1] =
-                    clean(key) .. "=" .. clean(value)
-            end
-        end
-    end
-
-    local valueData = ""
-    if obj:IsA("ValueBase") then
-        pcall(function()
-            valueData = clean(obj.Value)
-        end)
-    end
-
-    local asset = ""
-    if obj:IsA("ImageLabel") or obj:IsA("ImageButton") then
-        pcall(function()
-            asset = obj.Image
-        end)
-    elseif obj:IsA("Decal") or obj:IsA("Texture") then
-        pcall(function()
-            asset = obj.Texture
-        end)
-    elseif obj:IsA("MeshPart") then
-        pcall(function()
-            asset = obj.MeshId
-        end)
-    end
-
-    local relevant =
-        #attributes > 0
-        or valueData ~= ""
-        or asset ~= ""
-        or isItemContext(path)
-        or obj:IsA("Tool")
-
-    if not relevant then
-        return
-    end
-
-    local key = path .. "|" .. valueData .. "|" .. asset
-    if Seen[key] then
-        return
-    end
-    Seen[key] = true
-
-    Results[#Results + 1] = {
-        source = source,
-        class = obj.ClassName,
-        name = obj.Name,
-        path = path,
-        value = valueData,
-        asset = asset,
-        attributes = table.concat(attributes, "; ")
-    }
-end
-
-local function scanRoot(root, source)
-    if not root then return end
-
-    local descendants = {}
-    local ok = pcall(function()
-        descendants = root:GetDescendants()
-    end)
-
-    if not ok then return end
-
-    for _, obj in ipairs(descendants) do
-        Scanned += 1
-        pcall(function()
-            addRecord(obj, source)
-        end)
-    end
-
-    pcall(function()
-        addRecord(root, source)
-    end)
-end
-
-print("================================")
-print("GROWBLOX ITEM ANALYZER v2.0")
-print("Starting read-only scan...")
-print("================================")
-
--- Client-replicated objects
-scanRoot(ReplicatedStorage, "ReplicatedStorage")
-
--- Player interface
-local playerGui = Player:FindFirstChildOfClass("PlayerGui")
-scanRoot(playerGui, "PlayerGui")
-
--- Player backpack
-scanRoot(Player:FindFirstChildOfClass("Backpack"), "Backpack")
-
--- Character
-scanRoot(Player.Character, "Character")
-
--- Workspace objects
-scanRoot(Workspace, "Workspace")
-
-local lines = {}
-
-lines[#lines + 1] = "GROWBLOX ITEM ANALYZER v2.0"
-lines[#lines + 1] = "Player: " .. Player.Name
-lines[#lines + 1] = "Scanned objects: " .. Scanned
-lines[#lines + 1] = "Candidate records: " .. #Results
-lines[#lines + 1] = "================================"
-
-for i, item in ipairs(Results) do
-    lines[#lines + 1] = string.format(
-        "[%d] %s | %s",
-        i,
-        item.class,
-        item.name
-    )
-    lines[#lines + 1] = "Source: " .. item.source
-    lines[#lines + 1] = "Path: " .. item.path
-
-    if item.value ~= "" then
-        lines[#lines + 1] = "Value: " .. item.value
-    end
-
-    if item.asset ~= "" then
-        lines[#lines + 1] = "Asset: " .. item.asset
-    end
-
-    if item.attributes ~= "" then
-        lines[#lines + 1] =
-            "Attributes: " .. item.attributes
-    end
-
-    lines[#lines + 1] = "--------------------------------"
-end
-
-local report = table.concat(lines, "\n")
-
-print("SCAN COMPLETE")
-print("Records: " .. #Results)
-print("Report characters: " .. #report)
-
-if setclipboard then
-    local ok = pcall(setclipboard, report)
-    if ok then
-        print("REPORT COPIED TO CLIPBOARD")
+    if channel then
+        channel:SendAsync(text)
     else
-        warn("Clipboard failed. Use the output instead.")
+        warn("Default chat channel not found.")
     end
-else
-    warn("Clipboard unavailable in this executor.")
 end
 
-print("================================")
-print("END OF ANALYSIS")
-print("================================")
+local sendButton = Instance.new("TextButton")
+sendButton.Position = UDim2.fromOffset(12, 128)
+sendButton.Size = UDim2.fromOffset(120, 38)
+sendButton.Text = "SEND ONCE"
+sendButton.BackgroundColor3 = Color3.fromRGB(50, 110, 180)
+sendButton.TextColor3 = Color3.new(1, 1, 1)
+sendButton.Font = Enum.Font.GothamBold
+sendButton.TextSize = 12
+sendButton.Parent = frame
+
+sendButton.MouseButton1Click:Connect(sendMessage)
+
+local toggle = Instance.new("TextButton")
+toggle.Position = UDim2.fromOffset(140, 128)
+toggle.Size = UDim2.fromOffset(128, 38)
+toggle.Text = "START AUTO"
+toggle.BackgroundColor3 = Color3.fromRGB(35, 145, 85)
+toggle.TextColor3 = Color3.new(1, 1, 1)
+toggle.Font = Enum.Font.GothamBold
+toggle.TextSize = 12
+toggle.Parent = frame
+
+toggle.MouseButton1Click:Connect(function()
+    running = not running
+
+    if running then
+        toggle.Text = "STOP AUTO"
+        toggle.BackgroundColor3 = Color3.fromRGB(180, 65, 65)
+        status.Text = "Status: ON"
+        status.TextColor3 = Color3.fromRGB(100, 255, 130)
+
+        task.spawn(function()
+            while running do
+                delayTime = math.clamp(
+                    tonumber(delayBox.Text) or 5,
+                    5,
+                    3600
+                )
+
+                sendMessage()
+                task.wait(delayTime)
+            end
+        end)
+    else
+        toggle.Text = "START AUTO"
+        toggle.BackgroundColor3 = Color3.fromRGB(35, 145, 85)
+        status.Text = "Status: OFF"
+        status.TextColor3 = Color3.fromRGB(255, 100, 100)
+    end
+end)
+
+print("GrowBlox Auto Chat loaded!")
