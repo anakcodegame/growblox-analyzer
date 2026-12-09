@@ -1,202 +1,152 @@
-
---========================================
--- GROWBLOX CHAT INSPECTOR V4
--- SCAN + COPY + MINIMIZE + CLOSE
---========================================
+-- GROWBLOX AUTO CHAT V5
+-- GUI + input chat berdasarkan hasil scan
 
 local Players = game:GetService("Players")
 local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
 
--- Cleanup GUI lama
-pcall(function()
-    local old = player.PlayerGui:FindFirstChild("GrowBloxInspectorV4")
-    if old then old:Destroy() end
-end)
+local chatInput = playerGui
+    :WaitForChild("ChatGui")
+    :WaitForChild("HUD")
+    :WaitForChild("ConsoleClip")
+    :WaitForChild("Bar")
+    :WaitForChild("Field")
+    :WaitForChild("Input")
 
--- GUI
+local running = false
+local minimized = false
+local delayTime = 5
+
 local gui = Instance.new("ScreenGui")
-gui.Name = "GrowBloxInspectorV4"
+gui.Name = "GrowBloxAutoChatV5"
 gui.ResetOnSpawn = false
+gui.Parent = playerGui
 
-local ok = pcall(function()
-    gui.Parent = gethui()
-end)
-
-if not ok or not gui.Parent then
-    gui.Parent = player:WaitForChild("PlayerGui")
-end
-
--- FRAME
 local frame = Instance.new("Frame")
+frame.Size = UDim2.fromOffset(280, 245)
+frame.Position = UDim2.new(0.5, -140, 0.5, -122)
+frame.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
 frame.Parent = gui
-frame.Size = UDim2.fromOffset(350, 320)
-frame.Position = UDim2.new(0.5, -175, 0.5, -160)
-frame.BackgroundColor3 = Color3.fromRGB(25, 28, 39)
-frame.BorderSizePixel = 0
-frame.Active = true
-frame.Draggable = true
 
-local function button(text, x, y, w, h)
+local function makeButton(text, y, color)
     local b = Instance.new("TextButton")
-    b.Parent = frame
-    b.Position = UDim2.fromOffset(x, y)
-    b.Size = UDim2.fromOffset(w, h)
+    b.Size = UDim2.new(1, -20, 0, 32)
+    b.Position = UDim2.fromOffset(10, y)
     b.Text = text
-    b.Font = Enum.Font.GothamBold
-    b.TextSize = 12
     b.TextColor3 = Color3.new(1, 1, 1)
-    b.BackgroundColor3 = Color3.fromRGB(55, 65, 85)
-    b.BorderSizePixel = 0
+    b.BackgroundColor3 = color
+    b.Parent = frame
     return b
 end
 
--- TITLE
 local title = Instance.new("TextLabel")
-title.Parent = frame
-title.Position = UDim2.fromOffset(10, 5)
-title.Size = UDim2.fromOffset(220, 30)
-title.Text = "GROWBLOX CHAT INSPECTOR"
-title.TextColor3 = Color3.new(1, 1, 1)
+title.Size = UDim2.new(1, -70, 0, 30)
+title.Position = UDim2.fromOffset(10, 0)
 title.BackgroundTransparency = 1
-title.Font = Enum.Font.GothamBold
-title.TextSize = 12
+title.Text = "GROWBLOX AUTO CHAT V5"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.Parent = frame
 
--- HEADER BUTTONS
-local minimize = button("—", 265, 5, 30, 28)
-local close = button("X", 305, 5, 30, 28)
-close.BackgroundColor3 = Color3.fromRGB(155, 50, 50)
+local minimize = Instance.new("TextButton")
+minimize.Size = UDim2.fromOffset(25, 25)
+minimize.Position = UDim2.new(1, -60, 0, 3)
+minimize.Text = "-"
+minimize.Parent = frame
 
--- ACTION BUTTONS
-local scan = button("SCAN CHAT", 10, 43, 210, 34)
-local copy = button("COPY", 230, 43, 105, 34)
-copy.BackgroundColor3 = Color3.fromRGB(35, 125, 90)
+local close = Instance.new("TextButton")
+close.Size = UDim2.fromOffset(25, 25)
+close.Position = UDim2.new(1, -30, 0, 3)
+close.Text = "X"
+close.Parent = frame
 
--- OUTPUT
-local output = Instance.new("TextBox")
-output.Parent = frame
-output.Position = UDim2.fromOffset(10, 87)
-output.Size = UDim2.fromOffset(330, 220)
-output.BackgroundColor3 = Color3.fromRGB(12, 15, 23)
-output.TextColor3 = Color3.fromRGB(180, 240, 190)
-output.Font = Enum.Font.Code
-output.TextSize = 11
-output.TextXAlignment = Enum.TextXAlignment.Left
-output.TextYAlignment = Enum.TextYAlignment.Top
-output.TextWrapped = true
-output.MultiLine = true
-output.ClearTextOnFocus = false
-output.TextEditable = false
-output.Text = "Tekan SCAN CHAT."
+local message = Instance.new("TextBox")
+message.Size = UDim2.new(1, -20, 0, 35)
+message.Position = UDim2.fromOffset(10, 40)
+message.PlaceholderText = "Tulis pesan..."
+message.Text = ""
+message.ClearTextOnFocus = false
+message.TextColor3 = Color3.new(1, 1, 1)
+message.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
+message.Parent = frame
 
-local results = ""
+local delayBox = Instance.new("TextBox")
+delayBox.Size = UDim2.new(1, -20, 0, 30)
+delayBox.Position = UDim2.fromOffset(10, 82)
+delayBox.PlaceholderText = "Delay detik (contoh: 5)"
+delayBox.Text = "5"
+delayBox.ClearTextOnFocus = false
+delayBox.TextColor3 = Color3.new(1, 1, 1)
+delayBox.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
+delayBox.Parent = frame
 
--- CHAT SCAN
-local function runScan()
-    scan.Text = "SCANNING..."
+local send = makeButton("SEND ONCE", 120, Color3.fromRGB(40, 120, 80))
+local toggle = makeButton("AUTO CHAT: OFF", 158, Color3.fromRGB(130, 70, 50))
 
-    local lines = {}
-    local chat = player:FindFirstChild("PlayerGui")
-        and player.PlayerGui:FindFirstChild("ChatGui")
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, -20, 0, 25)
+status.Position = UDim2.fromOffset(10, 198)
+status.BackgroundTransparency = 1
+status.Text = "Status: Ready"
+status.TextColor3 = Color3.new(1, 1, 1)
+status.Parent = frame
 
-    if not chat then
-        results = "ChatGui tidak ditemukan."
-    else
-        local console = chat:FindFirstChild("HUD")
-        console = console and console:FindFirstChild("ConsoleClip")
-
-        if not console then
-            results = "ConsoleClip tidak ditemukan."
-        else
-            table.insert(lines, "GROWBLOX CHAT INSPECTION")
-            table.insert(lines, "========================")
-
-            local input = console:FindFirstChild("Bar", true)
-            input = input and input:FindFirstChild("Field", true)
-            input = input and input:FindFirstChild("Input", true)
-
-            if input and input:IsA("TextBox") then
-                table.insert(lines, "CHAT INPUT FOUND")
-                table.insert(lines, "PATH: " .. input:GetFullName())
-                table.insert(lines, "VISIBLE: " .. tostring(input.Visible))
-                table.insert(lines, "SIZE: " .. tostring(input.AbsoluteSize))
-                table.insert(lines, "POSITION: " .. tostring(input.AbsolutePosition))
-                table.insert(lines, "------------------------")
-            else
-                table.insert(lines, "Chat input not found.")
-            end
-
-            for _, obj in ipairs(console:GetDescendants()) do
-                if obj:IsA("GuiButton") then
-                    table.insert(lines,
-                        "BUTTON: " .. obj:GetFullName()
-                        .. "\nTEXT: " ..
-                        (obj:IsA("TextButton") and obj.Text or "")
-                        .. "\nVISIBLE: " .. tostring(obj.Visible)
-                    )
-                end
-
-                if obj:IsA("LocalScript") or obj:IsA("ModuleScript") then
-                    table.insert(lines,
-                        "SCRIPT: " .. obj.ClassName
-                        .. " | " .. obj:GetFullName()
-                    )
-                end
-            end
-
-            if #lines == 3 then
-                table.insert(lines, "No additional components found.")
-            end
-
-            results = table.concat(lines, "\n")
-        end
+-- Mengisi input saja; belum mengirim pesan.
+local function fillChat()
+    local msg = message.Text
+    if msg == "" then
+        status.Text = "Status: Pesan kosong!"
+        return false
     end
 
-    output.Text = results
-    scan.Text = "SCAN CHAT"
+    chatInput.Text = msg
+    status.Text = "Status: Input terisi"
+    return true
 end
 
-scan.MouseButton1Click:Connect(runScan)
+send.MouseButton1Click:Connect(fillChat)
 
--- COPY
-copy.MouseButton1Click:Connect(function()
-    local clipboard = setclipboard or toclipboard
+toggle.MouseButton1Click:Connect(function()
+    running = not running
 
-    if not clipboard then
-        copy.Text = "UNAVAILABLE"
-        return
+    if running then
+        toggle.Text = "AUTO CHAT: ON"
+        status.Text = "Status: Auto aktif"
+    else
+        toggle.Text = "AUTO CHAT: OFF"
+        status.Text = "Status: Auto berhenti"
     end
-
-    local success = pcall(function()
-        clipboard(results ~= "" and results or output.Text)
-    end)
-
-    copy.Text = success and "COPIED!" or "FAILED!"
-
-    task.delay(1.5, function()
-        if copy.Parent then
-            copy.Text = "COPY"
-        end
-    end)
 end)
 
--- MINIMIZE
-local minimized = false
+task.spawn(function()
+    while gui.Parent do
+        if running then
+            local n = tonumber(delayBox.Text)
+            delayTime = math.clamp(n or 5, 1, 3600)
+
+            if fillChat() then
+                task.wait(delayTime)
+            else
+                running = false
+            end
+        else
+            task.wait(0.2)
+        end
+    end
+end)
 
 minimize.MouseButton1Click:Connect(function()
     minimized = not minimized
-
-    scan.Visible = not minimized
-    copy.Visible = not minimized
-    output.Visible = not minimized
-
+    message.Visible = not minimized
+    delayBox.Visible = not minimized
+    send.Visible = not minimized
+    toggle.Visible = not minimized
+    status.Visible = not minimized
     frame.Size = minimized
-        and UDim2.fromOffset(350, 40)
-        or UDim2.fromOffset(350, 320)
+        and UDim2.fromOffset(280, 32)
+        or UDim2.fromOffset(280, 245)
 end)
 
--- CLOSE
 close.MouseButton1Click:Connect(function()
+    running = false
     gui:Destroy()
 end)
-
-print("[GrowBlox Inspector V4] Loaded")
