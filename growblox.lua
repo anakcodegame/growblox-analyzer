@@ -1,3 +1,4 @@
+
 -- GROWBLOX FULL CHAT SCANNER
 -- Satu tombol: FULL SCAN
 -- Hanya inspeksi objek yang bisa diakses, tidak mengirim pesan.
