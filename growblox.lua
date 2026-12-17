@@ -1,4 +1,4 @@
--- Azzl Charkk | MAIN v0.4 | Performance r1
+-- Azzl Charkk | MAIN v0.5 | Performance r1
 local G = _G
 if type(getgenv) == "function" then
     local ok, environment = pcall(getgenv)
@@ -14,7 +14,7 @@ for _, key in ipairs({ "__KzoyzOpus", "__GTFarm", "__AzzlCharkkTest" }) do
     G[key] = nil
 end
 
-local Session = { Version = "0.4" }
+local Session = { Version = "0.5" }
 G.__KzoyzOpus = Session
 local function alive()
     return G.__KzoyzOpus == Session and not Session.Failed and not Session.Closed
@@ -24,7 +24,7 @@ end
 do (function()
     local gui, label
     local stageAt, dismissed = os.clock(), false
-    Session.Stage = "Memulai Azzl Charkk v0.4"
+    Session.Stage = "Memulai Azzl Charkk v0.5"
 
     function Session.GuiParent(fallback)
         if not fallback then
@@ -77,7 +77,7 @@ do (function()
                 close.Text, close.Parent = "X", frame
                 close.MouseButton1Click:Connect(function() Session.CloseBoot() end)
             end
-            label.Text = "AZZL CHARKK v0.4\n" .. tostring(message):sub(1, 1100)
+            label.Text = "AZZL CHARKK v0.5\n" .. tostring(message):sub(1, 1100)
         end)
     end
 
@@ -10293,7 +10293,7 @@ Session.Report("Membuat menu Azzl charkk")
 local Window = I18N.wrap(WindUI:CreateWindow({
     Title = "Azzl charkk",
     Icon = "sprout",
-    Author = "v0.4 | Main",
+    Author = "v0.5 | Main",
     Folder = "KzoyzOpus",
     Size = UDim2.fromOffset(640, 380),
     Theme = "Dark",
@@ -10780,24 +10780,48 @@ State.Take.Refill = function(live)
     local id = State.Take.ItemId()
     local w = Refs.World
     if not (w and State.Take.CanRun()) then return false end
-    -- walkTo butuh input karakter terpasang. Coba jalur cepat (sama seperti saat startup) dulu,
-    -- baru jalur scan kalau gagal
     if not OrigIsDown then AutoInput.bindMenu(true) end
     if not OrigIsDown then AutoInput.bindMenu() end
     if not OrigIsDown then
-        State.Take.Status = "Input karakter belum terpasang: " .. tostring(AutoInput.Error or "?")
-        notify("Auto Take", State.Take.Status, 6)
+        State.Take.Status = "gagal: input karakter tidak terpasang"
+        notify("Auto Take", "Gagal: " .. tostring(AutoInput.Error or "input karakter tidak terpasang"), 8)
         return false
     end
     if not Drops.list then pcall(findDropRefs) end
     local function here()
         return alive() and Refs.World == w and (live == nil or live())
     end
+
+    -- Jalan ke (x,y) dan kasih tau kalau gagal, dengan alasannya
+    local function go(tx, ty, label)
+        local s0 = playerState()
+        if not s0 or s0.dead then
+            notify("Auto Take", "Gagal: karakter tidak kebaca", 6)
+            return false
+        end
+        local sx, sy = startNode(s0)
+        local goal = { [ty * w.w + tx] = true }
+        if not astar(sx, sy, goal, tx, ty, 0.5, false) then
+            local msg = ("Gagal ke %s (%d,%d): tidak ada jalur dari (%d,%d). Koordinat mungkin tertutup block / tidak bisa dipijak"):format(label, tx, ty, sx, sy)
+            State.Take.Status = msg
+            notify("Auto Take", msg, 8)
+            return false
+        end
+        State.Take.Status = ("Jalan ke %s (%d,%d)"):format(label, tx, ty)
+        State.LastAction = State.Take.Status
+        updateStatus()
+        local ok = walkTo(tx, ty, 60, function() return not here() end)
+        if not ok then
+            local msg = ("Gagal sampai ke %s (%d,%d): berhenti di tengah jalan"):format(label, tx, ty)
+            State.Take.Status = msg
+            notify("Auto Take", msg, 6)
+        end
+        return ok
+    end
+
     local before = invCount(id)
-    State.Take.Status = ("Jalan ke %s (%d,%d)"):format(itemName(id), State.Take.BlockPos.x, State.Take.BlockPos.y)
-    State.LastAction = State.Take.Status
-    updateStatus()
-    walkTo(State.Take.BlockPos.x, State.Take.BlockPos.y, 30, function() return not here() end)
+    if not go(State.Take.BlockPos.x, State.Take.BlockPos.y, "block") then return false end
+
     local t0 = os.clock()
     while here() and invCount(id) <= before and os.clock() - t0 < 20 do
         Move.fetchDrops(here, 8, function(d) return d.id == id end, 4)
@@ -10805,13 +10829,12 @@ State.Take.Refill = function(live)
         task.wait(0.3)
     end
     local got = invCount(id) - before
-    if here() then
-        State.Take.Status = "Balik ke koordinat break"
-        local back = State.Take.BreakPos or State.Take.ReturnPos
-        if back then
-            walkTo(back.x, back.y, 30, function() return not here() end)
-        end
+
+    local back = State.Take.BreakPos or State.Take.ReturnPos
+    if here() and back then
+        go(back.x, back.y, "break")
     end
+
     State.Take.Status = got > 0 and ("Auto Take +%d"):format(got) or "Auto Take: block tidak dapat"
     State.LastAction = State.Take.Status
     updateStatus()
@@ -14067,7 +14090,7 @@ do
 end
 
 task.spawn(function()
-    reconnect("Azzl charkk v0.4")
+    reconnect("Azzl charkk v0.5")
     -- Penjaga dari config dinyalakan setelah data pemain ketemu
     -- (supaya pemain yang sudah ada dicatat dulu)
     if Config.saved("Penjaga", "On") == true and alive() then
