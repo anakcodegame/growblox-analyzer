@@ -1,4 +1,4 @@
--- Azzl Charkk | MAIN v0.3 | Performance r1
+-- Azzl Charkk | MAIN v0.4 | Performance r1
 local G = _G
 if type(getgenv) == "function" then
     local ok, environment = pcall(getgenv)
@@ -14,7 +14,7 @@ for _, key in ipairs({ "__KzoyzOpus", "__GTFarm", "__AzzlCharkkTest" }) do
     G[key] = nil
 end
 
-local Session = { Version = "0.3" }
+local Session = { Version = "0.4" }
 G.__KzoyzOpus = Session
 local function alive()
     return G.__KzoyzOpus == Session and not Session.Failed and not Session.Closed
@@ -24,7 +24,7 @@ end
 do (function()
     local gui, label
     local stageAt, dismissed = os.clock(), false
-    Session.Stage = "Memulai Azzl Charkk v0.3"
+    Session.Stage = "Memulai Azzl Charkk v0.4"
 
     function Session.GuiParent(fallback)
         if not fallback then
@@ -77,7 +77,7 @@ do (function()
                 close.Text, close.Parent = "X", frame
                 close.MouseButton1Click:Connect(function() Session.CloseBoot() end)
             end
-            label.Text = "AZZL CHARKK v0.3\n" .. tostring(message):sub(1, 1100)
+            label.Text = "AZZL CHARKK v0.4\n" .. tostring(message):sub(1, 1100)
         end)
     end
 
@@ -10293,7 +10293,7 @@ Session.Report("Membuat menu Azzl charkk")
 local Window = I18N.wrap(WindUI:CreateWindow({
     Title = "Azzl charkk",
     Icon = "sprout",
-    Author = "v0.3 | Main",
+    Author = "v0.4 | Main",
     Folder = "KzoyzOpus",
     Size = UDim2.fromOffset(640, 380),
     Theme = "Dark",
@@ -10780,7 +10780,9 @@ State.Take.Refill = function(live)
     local id = State.Take.ItemId()
     local w = Refs.World
     if not (w and State.Take.CanRun()) then return false end
-    -- walkTo butuh input karakter terpasang (sama seperti Pabrik / Vending / Build)
+    -- walkTo butuh input karakter terpasang. Coba jalur cepat (sama seperti saat startup) dulu,
+    -- baru jalur scan kalau gagal
+    if not OrigIsDown then AutoInput.bindMenu(true) end
     if not OrigIsDown then AutoInput.bindMenu() end
     if not OrigIsDown then
         State.Take.Status = "Input karakter belum terpasang: " .. tostring(AutoInput.Error or "?")
@@ -14065,7 +14067,7 @@ do
 end
 
 task.spawn(function()
-    reconnect("Azzl charkk v0.3")
+    reconnect("Azzl charkk v0.4")
     -- Penjaga dari config dinyalakan setelah data pemain ketemu
     -- (supaya pemain yang sudah ada dicatat dulu)
     if Config.saved("Penjaga", "On") == true and alive() then
