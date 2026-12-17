@@ -1,4 +1,4 @@
--- Azzl Charkk | MAIN v0.5 | Performance r1
+-- Azzl Charkk | MAIN v0.6 | Performance r1
 local G = _G
 if type(getgenv) == "function" then
     local ok, environment = pcall(getgenv)
@@ -14,7 +14,7 @@ for _, key in ipairs({ "__KzoyzOpus", "__GTFarm", "__AzzlCharkkTest" }) do
     G[key] = nil
 end
 
-local Session = { Version = "0.5" }
+local Session = { Version = "0.6" }
 G.__KzoyzOpus = Session
 local function alive()
     return G.__KzoyzOpus == Session and not Session.Failed and not Session.Closed
@@ -24,7 +24,7 @@ end
 do (function()
     local gui, label
     local stageAt, dismissed = os.clock(), false
-    Session.Stage = "Memulai Azzl Charkk v0.5"
+    Session.Stage = "Memulai Azzl Charkk v0.6"
 
     function Session.GuiParent(fallback)
         if not fallback then
@@ -77,7 +77,7 @@ do (function()
                 close.Text, close.Parent = "X", frame
                 close.MouseButton1Click:Connect(function() Session.CloseBoot() end)
             end
-            label.Text = "AZZL CHARKK v0.5\n" .. tostring(message):sub(1, 1100)
+            label.Text = "AZZL CHARKK v0.6\n" .. tostring(message):sub(1, 1100)
         end)
     end
 
@@ -10293,7 +10293,7 @@ Session.Report("Membuat menu Azzl charkk")
 local Window = I18N.wrap(WindUI:CreateWindow({
     Title = "Azzl charkk",
     Icon = "sprout",
-    Author = "v0.5 | Main",
+    Author = "v0.6 | Main",
     Folder = "KzoyzOpus",
     Size = UDim2.fromOffset(640, 380),
     Theme = "Dark",
@@ -10779,7 +10779,17 @@ end)
 State.Take.Refill = function(live)
     local id = State.Take.ItemId()
     local w = Refs.World
-    if not (w and State.Take.CanRun()) then return false end
+    State.Take.Status = "mulai ambil block"
+    if not w then
+        State.Take.Status = "gagal: data world belum kebaca"
+        notify("Auto Take", "Gagal: data world belum kebaca (tekan Hubungkan ke game)", 6)
+        return false
+    end
+    if not State.Take.CanRun() then
+        State.Take.Status = "gagal: " .. tostring(State.Take.Missing())
+        notify("Auto Take", "Gagal: " .. tostring(State.Take.Missing()), 6)
+        return false
+    end
     if not OrigIsDown then AutoInput.bindMenu(true) end
     if not OrigIsDown then AutoInput.bindMenu() end
     if not OrigIsDown then
@@ -10844,7 +10854,12 @@ end
 -- Selalu dipanggil setelah Auto Farm berhenti: ambil block, lalu PNB nyala lagi
 State.Take.Run = function()
     local ok, got = pcall(State.Take.Refill, function() return alive() end)
-    if State.Take.Restart and State.Take.Enabled and ok and got then
+    if not ok then
+        State.Take.Status = "error: " .. tostring(got)
+        notify("Auto Take ERROR", tostring(got), 10)
+        return
+    end
+    if State.Take.Restart and State.Take.Enabled and got then
         State.Take.Restart = false
         startFarm()
     end
@@ -14090,7 +14105,7 @@ do
 end
 
 task.spawn(function()
-    reconnect("Azzl charkk v0.5")
+    reconnect("Azzl charkk v0.6")
     -- Penjaga dari config dinyalakan setelah data pemain ketemu
     -- (supaya pemain yang sudah ada dicatat dulu)
     if Config.saved("Penjaga", "On") == true and alive() then
