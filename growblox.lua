@@ -1,4 +1,4 @@
--- Azzl Charkk | MAIN v0.2 | Performance r1
+-- Azzl Charkk | MAIN v0.3 | Performance r1
 local G = _G
 if type(getgenv) == "function" then
     local ok, environment = pcall(getgenv)
@@ -14,7 +14,7 @@ for _, key in ipairs({ "__KzoyzOpus", "__GTFarm", "__AzzlCharkkTest" }) do
     G[key] = nil
 end
 
-local Session = { Version = "0.2" }
+local Session = { Version = "0.3" }
 G.__KzoyzOpus = Session
 local function alive()
     return G.__KzoyzOpus == Session and not Session.Failed and not Session.Closed
@@ -24,7 +24,7 @@ end
 do (function()
     local gui, label
     local stageAt, dismissed = os.clock(), false
-    Session.Stage = "Memulai Azzl Charkk v0.2"
+    Session.Stage = "Memulai Azzl Charkk v0.3"
 
     function Session.GuiParent(fallback)
         if not fallback then
@@ -77,7 +77,7 @@ do (function()
                 close.Text, close.Parent = "X", frame
                 close.MouseButton1Click:Connect(function() Session.CloseBoot() end)
             end
-            label.Text = "AZZL CHARKK v0.2\n" .. tostring(message):sub(1, 1100)
+            label.Text = "AZZL CHARKK v0.3\n" .. tostring(message):sub(1, 1100)
         end)
     end
 
@@ -490,6 +490,12 @@ State.Take = {
 
 function State.Take.ItemId()
     return State.SelectedId
+end
+
+function State.Take.Missing()
+    if State.Take.ItemId() == nil then return "pilih block di Pilih Block (Farm)" end
+    if State.Take.BlockPos == nil then return "simpan koordinat block" end
+    return nil
 end
 
 function State.Take.CanRun()
@@ -3157,7 +3163,8 @@ local function updateStatus()
             and ("\nAlasan berhenti: " .. State.FarmError) or "")
         .. (State.WorkReason and ("\nCollect sebelum break: " .. State.WorkReason) or "")
         .. (State.DropError and ("\nDrop seed: " .. State.DropError) or "")
-        .. ("\nAuto Take: " .. (State.Take.Enabled and tostring(State.Take.Status) or "MATI"))
+        .. ("\nAuto Take: " .. (not State.Take.Enabled and "MATI"
+            or (State.Take.Missing() and ("MENUNGGU, " .. State.Take.Missing())) or tostring(State.Take.Status)))
     if txt == lastStatusText then return end
     lastStatusText = txt
     task.defer(function()
@@ -3729,7 +3736,7 @@ local function farmLoop(runId)
             end
             if State.Take.Enabled and not State.Take.CanRun() and (outOfBlock or (doPlace and sel and invCount(sel) <= 0)) then
                 State.Take.Status = "belum siap: isi koordinat block dulu"
-                notify("Auto Take", "Belum jalan: simpan koordinat block dulu (dan pilih block di Pilih Block)", 5)
+                notify("Auto Take", "Belum jalan, kurang: " .. tostring(State.Take.Missing()), 5)
             end
             if outOfBlock or (doPlace and sel and invCount(sel) <= 0) then
                 stopFarm("Block " .. itemName(sel) .. " di inventori habis"); return
@@ -10286,7 +10293,7 @@ Session.Report("Membuat menu Azzl charkk")
 local Window = I18N.wrap(WindUI:CreateWindow({
     Title = "Azzl charkk",
     Icon = "sprout",
-    Author = "v0.2 | Main",
+    Author = "v0.3 | Main",
     Folder = "KzoyzOpus",
     Size = UDim2.fromOffset(640, 380),
     Theme = "Dark",
@@ -10855,12 +10862,14 @@ safe(function()
         Desc = "Saat block di Auto Farm habis: ambil block, balik ke break, PNB nyala lagi",
         Value = false,
         Callback = function(on)
-            if on and not State.Take.CanRun() then
-                notify("Auto Take", "Isi block dan koordinat block dulu", 5)
-                State.Take.Enabled = false
-                return
-            end
             State.Take.Enabled = on
+            if not on then notify("Auto Take", "Mati", 2) return end
+            local m = State.Take.Missing()
+            if m then
+                notify("Auto Take", "Aktif, tapi belum siap: " .. m, 6)
+            else
+                notify("Auto Take", "Aktif. Saat block habis, ambil block lalu PNB nyala lagi", 4)
+            end
         end,
     })
 end)
@@ -14056,7 +14065,7 @@ do
 end
 
 task.spawn(function()
-    reconnect("Azzl charkk v0.2")
+    reconnect("Azzl charkk v0.3")
     -- Penjaga dari config dinyalakan setelah data pemain ketemu
     -- (supaya pemain yang sudah ada dicatat dulu)
     if Config.saved("Penjaga", "On") == true and alive() then
