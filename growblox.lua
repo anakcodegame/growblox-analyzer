@@ -1,4 +1,4 @@
--- Azzl Charkk | MAIN v0.6 | Performance r1
+-- Azzl Charkk | MAIN v0.7 | Performance r1
 local G = _G
 if type(getgenv) == "function" then
     local ok, environment = pcall(getgenv)
@@ -14,7 +14,7 @@ for _, key in ipairs({ "__KzoyzOpus", "__GTFarm", "__AzzlCharkkTest" }) do
     G[key] = nil
 end
 
-local Session = { Version = "0.6" }
+local Session = { Version = "0.7" }
 G.__KzoyzOpus = Session
 local function alive()
     return G.__KzoyzOpus == Session and not Session.Failed and not Session.Closed
@@ -24,7 +24,7 @@ end
 do (function()
     local gui, label
     local stageAt, dismissed = os.clock(), false
-    Session.Stage = "Memulai Azzl Charkk v0.6"
+    Session.Stage = "Memulai Azzl Charkk v0.7"
 
     function Session.GuiParent(fallback)
         if not fallback then
@@ -77,7 +77,7 @@ do (function()
                 close.Text, close.Parent = "X", frame
                 close.MouseButton1Click:Connect(function() Session.CloseBoot() end)
             end
-            label.Text = "AZZL CHARKK v0.6\n" .. tostring(message):sub(1, 1100)
+            label.Text = "AZZL CHARKK v0.7\n" .. tostring(message):sub(1, 1100)
         end)
     end
 
@@ -10293,7 +10293,7 @@ Session.Report("Membuat menu Azzl charkk")
 local Window = I18N.wrap(WindUI:CreateWindow({
     Title = "Azzl charkk",
     Icon = "sprout",
-    Author = "v0.6 | Main",
+    Author = "v0.7 | Main",
     Folder = "KzoyzOpus",
     Size = UDim2.fromOffset(640, 380),
     Theme = "Dark",
@@ -10804,27 +10804,14 @@ State.Take.Refill = function(live)
 
     -- Jalan ke (x,y) dan kasih tau kalau gagal, dengan alasannya
     local function go(tx, ty, label)
-        local s0 = playerState()
-        if not s0 or s0.dead then
-            notify("Auto Take", "Gagal: karakter tidak kebaca", 6)
-            return false
-        end
-        local sx, sy = startNode(s0)
-        local goal = { [ty * w.w + tx] = true }
-        if not astar(sx, sy, goal, tx, ty, 0.5, false) then
-            local msg = ("Gagal ke %s (%d,%d): tidak ada jalur dari (%d,%d). Koordinat mungkin tertutup block / tidak bisa dipijak"):format(label, tx, ty, sx, sy)
-            State.Take.Status = msg
-            notify("Auto Take", msg, 8)
-            return false
-        end
         State.Take.Status = ("Jalan ke %s (%d,%d)"):format(label, tx, ty)
         State.LastAction = State.Take.Status
         updateStatus()
         local ok = walkTo(tx, ty, 60, function() return not here() end)
         if not ok then
-            local msg = ("Gagal sampai ke %s (%d,%d): berhenti di tengah jalan"):format(label, tx, ty)
+            local msg = ("Gagal sampai ke %s (%d,%d): tidak ada jalur atau berhenti di tengah"):format(label, tx, ty)
             State.Take.Status = msg
-            notify("Auto Take", msg, 6)
+            notify("Auto Take", msg, 8)
         end
         return ok
     end
@@ -14105,7 +14092,7 @@ do
 end
 
 task.spawn(function()
-    reconnect("Azzl charkk v0.6")
+    reconnect("Azzl charkk v0.7")
     -- Penjaga dari config dinyalakan setelah data pemain ketemu
     -- (supaya pemain yang sudah ada dicatat dulu)
     if Config.saved("Penjaga", "On") == true and alive() then
