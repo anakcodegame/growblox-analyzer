@@ -3140,7 +3140,9 @@ local function updateStatus()
     if not UI.Status or not UI.visible("Farm") then return end
     local px, py = getPlayerTile()
     local sel = State.SelectedId
-    local txt = "Status   : " .. (State.Running and "JALAN" or "BERHENTI")
+    local takeBlock = State.Take.BlockPos
+        and ("Take block: (" .. State.Take.BlockPos.x .. "," .. State.Take.BlockPos.y .. ")\n") or ""
+    local txt = takeBlock .. "Status   : " .. (State.Running and "JALAN" or "BERHENTI")
         .. "\nBlock    : " .. (sel and (itemName(sel) .. " x" .. invCount(sel)) or "-")
         .. "\nKarakter : " .. (px and ("(" .. px .. "," .. py .. ")") or "tidak di world")
         .. "\nTile     : " .. offsetsText()
@@ -10844,30 +10846,6 @@ safe(function()
 end)
 
 safe(function()
-    TakeBox:Button({
-        Title = "Simpan koordinat break",
-        Desc = "Berdiri di posisi farm, tempat balik setelah ambil block",
-        Callback = function()
-            local x, y = getPlayerTile()
-            if not x then notify("Auto Take", "Posisi karakter belum kebaca", 4) return end
-            State.Take.BreakPos = { x = x, y = y }
-            notify("Auto Take", ("Koordinat break disimpan (%d,%d)"):format(x, y), 4)
-        end,
-    })
-end)
-
-safe(function()
-    TakeBox:Button({
-        Title = "Reset koordinat break",
-        Desc = "Hapus koordinat break",
-        Callback = function()
-            State.Take.BreakPos = nil
-            notify("Auto Take", "Koordinat break dihapus", 3)
-        end,
-    })
-end)
-
-safe(function()
     UI.TakeDD = TakeBox:Dropdown({
         Title = "Block yang diambil",
         Desc = "Ambil dari inventori (hanya item yang bisa di-place)",
@@ -10905,7 +10883,7 @@ safe(function()
         Value = false,
         Callback = function(on)
             if on and not State.Take.CanRun() then
-                notify("Auto Take", "Isi block, koordinat block, dan koordinat break dulu", 5)
+                notify("Auto Take", "Isi block dan koordinat block dulu", 5)
                 State.Take.Enabled = false
                 return
             end
