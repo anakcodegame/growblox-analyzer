@@ -1,266 +1,246 @@
+--[[
+    STRUCTURE
+    Config   : single settings block
+    Core     : inventory scanner (Backpack, Character tools, PlayerGui heuristic)
+    Features : stats aggregation, refresh loop
+    UI       : ScreenGui panel (list, refresh, unload)
+    Note     : GUI scan is heuristic, -- FILL: if game uses a different frame name
+]]
 
--- GROWSCAN CONTROL INSPECTOR V3
--- Passive UI inspection + panel change monitor
+local Config = {
+    RefreshInterval = 3,
+    InventoryKeywords = { "inventory", "inv", "backpack", "bag", "items" },
+    MaxScanDepth = 12,
+    Colors = {
+        Base = Color3.fromRGB(18, 18, 20),
+        Surface = Color3.fromRGB(28, 28, 31),
+        Text = Color3.fromRGB(228, 228, 231),
+        Muted = Color3.fromRGB(140, 140, 147),
+        Accent = Color3.fromRGB(229, 169, 61),
+        Danger = Color3.fromRGB(229, 77, 77),
+        Stroke = Color3.fromRGB(46, 46, 51),
+    },
+}
 
 local Players = game:GetService("Players")
-local UIS = game:GetService("UserInputService")
-local player = Players.LocalPlayer
-local guiParent = (gethui and gethui()) or player:WaitForChild("PlayerGui")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
 
-pcall(function()
-    local old = guiParent:FindFirstChild("GrowScanInspectorV3")
-    if old then old:Destroy() end
-end)
+local LP = Players.LocalPlayer
+local Connections = {}
+local Running = true
+local Stats = {}
 
+local function lower(s) return string.lower(tostring(s)) end
+
+local function matchesKeyword(name)
+    local n = lower(name)
+    for _, k in ipairs(Config.InventoryKeywords) do
+        if string.find(n, k, 1, true) then return true end
+    end
+    return false
+end
+
+local function addItem(name, amount)
+    if name == "" then return end
+    Stats[name] = (Stats[name] or 0) + amount
+end
+
+-- Backpack + equipped tools
+local function scanTools()
+    local function readTools(container)
+        if not container then return end
+        for _, child in ipairs(container:GetChildren()) do
+            if child:IsA("Tool") then
+                local amt = child:GetAttribute("Amount") or child:GetAttribute("Count") or 1
+                addItem(child.Name, tonumber(amt) or 1)
+            end
+        end
+    end
+    readTools(LP:FindFirstChildOfClass("Backpack"))
+    readTools(LP.Character)
+end
+
+-- Heuristic GUI scan: find inventory frames, read TextLabels with "name" + "xN"/"N"
+local function scanGui()
+    local pg = LP:FindFirstChildOfClass("PlayerGui")
+    if not pg then return end
+
+    local function walk(obj, depth, inInv)
+        if depth > Config.MaxScanDepth then return end
+        local isInv = inInv or (obj:IsA("GuiObject") and matchesKeyword(obj.Name))
+        if isInv and obj:IsA("GuiObject") and obj.Visible then
+            for _, d in ipairs(obj:GetDescendants()) do
+                if d:IsA("TextLabel") and d.Visible and d.Text ~= "" then
+                    local name, qty = nil, nil
+                    local q = string.match(d.Text, "[xX]%s*(%d+)") or string.match(d.Text, "^(%d+)$")
+                    if q then
+                        qty = tonumber(q)
+                        local sibling = d.Parent and d.Parent:FindFirstChildWhichIsA("TextLabel")
+                        if sibling and sibling ~= d and sibling.Text ~= "" and not string.match(sibling.Text, "^[xX%d%s]+$") then
+                            name = sibling.Text
+                        end
+                    end
+                    if name and qty then addItem(name, qty) end
+                end
+            end
+        end
+        for _, child in ipairs(obj:GetChildren()) do
+            walk(child, depth + 1, isInv)
+        end
+    end
+
+    for _, gui in ipairs(pg:GetChildren()) do
+        walk(gui, 0, false)
+    end
+end
+
+local function refreshStats()
+    Stats = {}
+    scanTools()
+    scanGui()
+    -- -- FILL: if Growblox keeps items in a leaderstats/data folder, read it here
+end
+
+-- UI
 local gui = Instance.new("ScreenGui")
-gui.Name = "GrowScanInspectorV3"
+gui.Name = "NullInv"
 gui.ResetOnSpawn = false
-gui.Parent = guiParent
+gui.Parent = (gethui and gethui()) or CoreGui
 
-local function make(class,parent,props)
-    local obj = Instance.new(class)
-    for k,v in pairs(props) do obj[k]=v end
-    obj.Parent=parent
-    return obj
+local panel = Instance.new("Frame")
+panel.Size = UDim2.fromOffset(260, 340)
+panel.Position = UDim2.new(0, 20, 0.5, -170)
+panel.BackgroundColor3 = Config.Colors.Base
+panel.Parent = gui
+do
+    local c = Instance.new("UICorner") c.CornerRadius = UDim.new(0, 6) c.Parent = panel
+    local s = Instance.new("UIStroke") s.Thickness = 1 s.Color = Config.Colors.Stroke s.Parent = panel
+    local p = Instance.new("UIPadding")
+    p.PaddingTop = UDim.new(0, 10) p.PaddingBottom = UDim.new(0, 10)
+    p.PaddingLeft = UDim.new(0, 10) p.PaddingRight = UDim.new(0, 10)
+    p.Parent = panel
 end
 
-local main=make("Frame",gui,{
-    Size=UDim2.fromOffset(355,400),
-    Position=UDim2.new(.5,-177,.5,-200),
-    BackgroundColor3=Color3.fromRGB(25,27,34),
-    BorderSizePixel=0
-})
-make("UICorner",main,{CornerRadius=UDim.new(0,9)})
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 22)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.GothamBold
+title.TextSize = 15
+title.TextColor3 = Config.Colors.Text
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Text = "Inventory Stats"
+title.Parent = panel
 
-local header=make("TextButton",main,{
-    Size=UDim2.new(1,0,0,36),
-    BackgroundColor3=Color3.fromRGB(43,49,62),
-    Text="GROWSCAN CONTROL INSPECTOR V3",
-    TextColor3=Color3.new(1,1,1),
-    Font=Enum.Font.GothamBold,
-    TextSize=11
-})
+local total = Instance.new("TextLabel")
+total.Size = UDim2.new(1, 0, 0, 16)
+total.Position = UDim2.new(0, 0, 0, 24)
+total.BackgroundTransparency = 1
+total.Font = Enum.Font.ProggyClean
+total.TextSize = 13
+total.TextColor3 = Config.Colors.Muted
+total.TextXAlignment = Enum.TextXAlignment.Left
+total.Text = "Items: 0"
+total.Parent = panel
 
-local output=make("TextBox",main,{
-    Position=UDim2.fromOffset(8,43),
-    Size=UDim2.new(1,-16,1,-96),
-    BackgroundColor3=Color3.fromRGB(13,15,20),
-    TextColor3=Color3.fromRGB(225,230,240),
-    Text="Tekan FULL SCAN.",
-    Font=Enum.Font.Code,
-    TextSize=10,
-    TextXAlignment=Enum.TextXAlignment.Left,
-    TextYAlignment=Enum.TextYAlignment.Top,
-    TextWrapped=true,
-    MultiLine=true,
-    ClearTextOnFocus=false
-})
-make("UICorner",output,{CornerRadius=UDim.new(0,6)})
-make("UIPadding",output,{
-    PaddingLeft=UDim.new(0,6),
-    PaddingTop=UDim.new(0,6)
-})
-
-local function btn(label,x,w,color)
-    return make("TextButton",main,{
-        Position=UDim2.new(0,x,1,-43),
-        Size=UDim2.fromOffset(w,34),
-        BackgroundColor3=color,
-        Text=label,
-        TextColor3=Color3.new(1,1,1),
-        Font=Enum.Font.GothamBold,
-        TextSize=10
-    })
+local list = Instance.new("ScrollingFrame")
+list.Size = UDim2.new(1, 0, 1, -100)
+list.Position = UDim2.new(0, 0, 0, 46)
+list.BackgroundColor3 = Config.Colors.Surface
+list.BorderSizePixel = 0
+list.ScrollBarThickness = 3
+list.CanvasSize = UDim2.new(0, 0, 0, 0)
+list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+list.Parent = panel
+do
+    local c = Instance.new("UICorner") c.CornerRadius = UDim.new(0, 6) c.Parent = list
+    local l = Instance.new("UIListLayout") l.Padding = UDim.new(0, 6) l.SortOrder = Enum.SortOrder.LayoutOrder l.Parent = list
+    local p = Instance.new("UIPadding")
+    p.PaddingTop = UDim.new(0, 10) p.PaddingBottom = UDim.new(0, 10)
+    p.PaddingLeft = UDim.new(0, 10) p.PaddingRight = UDim.new(0, 10)
+    p.Parent = list
 end
 
-local scanBtn=btn("FULL SCAN",8,105,Color3.fromRGB(30,120,85))
-local copyBtn=btn("COPY",119,65,Color3.fromRGB(50,90,145))
-local minBtn=btn("MIN",190,55,Color3.fromRGB(85,85,100))
-local closeBtn=btn("CLOSE",251,96,Color3.fromRGB(145,55,55))
-
-local mini=make("TextButton",gui,{
-    Size=UDim2.fromOffset(170,34),
-    Position=UDim2.new(.5,-85,0,60),
-    BackgroundColor3=Color3.fromRGB(43,49,62),
-    Text="GROWSCAN V3 | OPEN",
-    TextColor3=Color3.new(1,1,1),
-    Font=Enum.Font.GothamBold,
-    TextSize=10,
-    Visible=false
-})
-
-local function drag(target,handle)
-    local active,start,origin
-    handle.InputBegan:Connect(function(input)
-        if input.UserInputType==Enum.UserInputType.Touch
-        or input.UserInputType==Enum.UserInputType.MouseButton1 then
-            active=true
-            start=input.Position
-            origin=target.Position
-            input.Changed:Connect(function()
-                if input.UserInputState==Enum.UserInputState.End then
-                    active=false
-                end
-            end)
-        end
+local function makeButton(text, pos, size, color)
+    local b = Instance.new("TextButton")
+    b.Size = size
+    b.Position = pos
+    b.BackgroundColor3 = Config.Colors.Surface
+    b.TextColor3 = color or Config.Colors.Text
+    b.Font = Enum.Font.GothamMedium
+    b.TextSize = 14
+    b.Text = text
+    b.AutoButtonColor = false
+    b.Parent = panel
+    local c = Instance.new("UICorner") c.CornerRadius = UDim.new(0, 6) c.Parent = b
+    local s = Instance.new("UIStroke") s.Thickness = 1 s.Color = Config.Colors.Stroke s.Parent = b
+    b.MouseEnter:Connect(function()
+        TweenService:Create(b, TweenInfo.new(0.15), { BackgroundColor3 = Color3.fromRGB(36, 36, 41) }):Play()
     end)
-    UIS.InputChanged:Connect(function(input)
-        if active and (input.UserInputType==Enum.UserInputType.Touch
-        or input.UserInputType==Enum.UserInputType.MouseMovement) then
-            local d=input.Position-start
-            target.Position=UDim2.new(
-                origin.X.Scale,origin.X.Offset+d.X,
-                origin.Y.Scale,origin.Y.Offset+d.Y
-            )
-        end
+    b.MouseLeave:Connect(function()
+        TweenService:Create(b, TweenInfo.new(0.15), { BackgroundColor3 = Config.Colors.Surface }):Play()
     end)
+    b.MouseButton1Down:Connect(function()
+        TweenService:Create(b, TweenInfo.new(0.08), { Size = size - UDim2.fromOffset(4, 2) }):Play()
+    end)
+    b.MouseButton1Up:Connect(function()
+        TweenService:Create(b, TweenInfo.new(0.08), { Size = size }):Play()
+    end)
+    return b
 end
 
-drag(main,header)
-drag(mini,mini)
+local refreshBtn = makeButton("REFRESH", UDim2.new(0, 0, 1, -44), UDim2.new(0.5, -4, 0, 34))
+local unloadBtn = makeButton("UNLOAD", UDim2.new(0.5, 4, 1, -44), UDim2.new(0.5, -4, 0, 34), Config.Colors.Danger)
 
-local function safe(obj,prop)
-    local ok,v=pcall(function() return obj[prop] end)
-    if ok then return tostring(v) end
-    return "-"
+local function renderList()
+    for _, child in ipairs(list:GetChildren()) do
+        if child:IsA("TextLabel") then child:Destroy() end
+    end
+
+    local names = {}
+    for name in pairs(Stats) do table.insert(names, name) end
+    table.sort(names)
+
+    local count = 0
+    for i, name in ipairs(names) do
+        count += Stats[name]
+        local row = Instance.new("TextLabel")
+        row.Size = UDim2.new(1, 0, 0, 18)
+        row.LayoutOrder = i
+        row.BackgroundTransparency = 1
+        row.Font = Enum.Font.ProggyClean
+        row.TextSize = 13
+        row.TextColor3 = Config.Colors.Text
+        row.TextXAlignment = Enum.TextXAlignment.Left
+        row.Text = string.format("%s  x%d", name, Stats[name])
+        row.Parent = list
+    end
+    total.Text = string.format("Items: %d (%d kinds)", count, #names)
 end
 
-local function describe(obj,lines,depth)
-    local prefix=string.rep(" ",depth)
-    local s=prefix..obj.Name.." ["..obj.ClassName.."]"
-
-    if obj:IsA("GuiObject") then
-        s=s.." Visible="..tostring(obj.Visible)
-        s=s.." Active="..tostring(obj.Active)
-        s=s.." Position="..safe(obj,"Position")
-        s=s.." Size="..safe(obj,"Size")
-    end
-
-    if obj:IsA("TextButton") or obj:IsA("TextLabel")
-    or obj:IsA("TextBox") then
-        s=s.." Text='"..obj.Text:sub(1,100).."'"
-    end
-
-    if obj:IsA("ImageButton") or obj:IsA("ImageLabel") then
-        s=s.." Image="..obj.Image
-    end
-
-    if obj:IsA("ScrollingFrame") then
-        s=s.." CanvasSize="..safe(obj,"CanvasSize")
-    end
-
-    table.insert(lines,s)
-
-    local ok,attributes=pcall(function()
-        return obj:GetAttributes()
-    end)
-
-    if ok then
-        for key,value in pairs(attributes) do
-            table.insert(lines,prefix.."  Attribute "..key.." = "..tostring(value))
-        end
-    end
+local function doRefresh()
+    refreshStats()
+    renderList()
 end
 
-local function fullScan()
-    scanBtn.Text="SCANNING..."
-    local ok,result=pcall(function()
-        local lines={"GROWSCAN CONTROL INSPECTOR V3"}
-        table.insert(lines,"Time: "..os.date("%H:%M:%S"))
+refreshBtn.MouseButton1Click:Connect(doRefresh)
 
-        local pg=player:FindFirstChild("PlayerGui")
-        local menu=pg and pg:FindFirstChild("MenuGui")
-        local gs=menu and menu:FindFirstChild("GrowScan")
-
-        if not gs then
-            table.insert(lines,"GrowScan tidak ditemukan.")
-            return table.concat(lines,"\n")
-        end
-
-        table.insert(lines,"\n===== GROWSCAN TREE =====")
-        describe(gs,lines,0)
-
-        for _,obj in ipairs(gs:GetDescendants()) do
-            if obj:IsA("GuiButton") or obj:IsA("TextBox")
-            or obj:IsA("ScrollingFrame") then
-                describe(obj,lines,1)
-            end
-        end
-
-        for _,name in ipairs({"WorldBlocks","FloatingItems"}) do
-            local section=gs:FindFirstChild("Area")
-            section=section and section:FindFirstChild("Panel")
-            section=section and section:FindFirstChild(name)
-            local list=section and section:FindFirstChild("List")
-
-            table.insert(lines,"\n===== "..name.." LIST =====")
-            if list then
-                local children=list:GetChildren()
-                table.insert(lines,"Children: "..#children)
-                for _,child in ipairs(children) do
-                    describe(child,lines,1)
-                end
-            else
-                table.insert(lines,"List tidak ditemukan.")
-            end
-        end
-
-        return table.concat(lines,"\n")
-    end)
-
-    output.Text=ok and result or ("ERROR:\n"..tostring(result))
-    scanBtn.Text="FULL SCAN"
-end
-
-scanBtn.Activated:Connect(fullScan)
-
-copyBtn.Activated:Connect(function()
-    if setclipboard then
-        local ok=pcall(setclipboard,output.Text)
-        copyBtn.Text=ok and "COPIED!" or "FAILED"
-    else
-        copyBtn.Text="NO CLIP"
+-- auto refresh loop
+task.spawn(function()
+    while Running do
+        doRefresh()
+        task.wait(Config.RefreshInterval)
     end
-    task.delay(1.5,function()
-        if copyBtn.Parent then copyBtn.Text="COPY" end
-    end)
 end)
 
-minBtn.Activated:Connect(function()
-    main.Visible=false
-    mini.Visible=true
-end)
-
-mini.Activated:Connect(function()
-    mini.Visible=false
-    main.Visible=true
-end)
-
-closeBtn.Activated:Connect(function()
-    gui:Destroy()
-end)
-
--- Monitor perubahan daftar tanpa memicu aksi game
-local connections={}
-local function watchList(name)
-    local pg=player:FindFirstChild("PlayerGui")
-    local menu=pg and pg:FindFirstChild("MenuGui")
-    local gs=menu and menu:FindFirstChild("GrowScan")
-    local area=gs and gs:FindFirstChild("Area")
-    local panel=area and area:FindFirstChild("Panel")
-    local section=panel and panel:FindFirstChild(name)
-    local list=section and section:FindFirstChild("List")
-
-    if list then
-        table.insert(connections,list.ChildAdded:Connect(function(obj)
-            output.Text=output.Text.."\n[NEW "..name.."] "..obj.Name.." "..obj.ClassName
-        end))
-        table.insert(connections,list.ChildRemoved:Connect(function(obj)
-            output.Text=output.Text.."\n[REMOVED "..name.."] "..obj.Name
-        end))
-    end
+-- unload: stop loop, disconnect, destroy UI
+local function unload()
+    Running = false
+    for _, c in ipairs(Connections) do c:Disconnect() end
+    if gui then gui:Destroy() end
 end
+table.insert(Connections, unloadBtn.MouseButton1Click:Connect(unload))
 
-watchList("WorldBlocks")
-watchList("FloatingItems")
-fullScan()
+getgenv().NullInvUnload = unload
+-- @akiranull
