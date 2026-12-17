@@ -1,16 +1,17 @@
 --[[
     STRUCTURE
     Config   : single settings block
-    Core     : inventory scanner (Backpack, Character tools, PlayerGui heuristic)
-    Features : stats aggregation, refresh loop
-    UI       : ScreenGui panel (list, refresh, unload)
-    Note     : GUI scan is heuristic, -- FILL: if game uses a different frame name
+    Core     : inventory grid finder (PlayerGui), slot reader, Backpack/tool reader
+    Features : stats aggregation, auto refresh loop
+    UI       : ScreenGui panel (list, total, refresh, unload)
+    Note     : grid = frame dengan >= MinSlots GuiButton berukuran sama
 ]]
 
 local Config = {
     RefreshInterval = 3,
-    InventoryKeywords = { "inventory", "inv", "backpack", "bag", "items" },
-    MaxScanDepth = 12,
+    MinSlots = 8,
+    MaxScanDepth = 20,
+    NameAttributes = { "ItemName", "Item", "Name", "DisplayName" },
     Colors = {
         Base = Color3.fromRGB(18, 18, 20),
         Surface = Color3.fromRGB(28, 28, 31),
@@ -32,24 +33,24 @@ local Connections = {}
 local Running = true
 local Stats = {}
 
-local function lower(s) return string.lower(tostring(s)) end
+-- helpers
+local function trim(s)
+    return (string.gsub(tostring(s or ""), "^%s*(.-)%s*$", "%1"))
+end
 
-local function matchesKeyword(name)
-    local n = lower(name)
-    for _, k in ipairs(Config.InventoryKeywords) do
-        if string.find(n, k, 1, true) then return true end
-    end
-    return false
+local function isQuantity(text)
+    local t = trim(text)
+    return string.match(t, "^[xX]?%s*(%d+)$") ~= nil, tonumber(string.match(t, "(%d+)$"))
 end
 
 local function addItem(name, amount)
-    if name == "" then return end
+    if not name or name == "" or not amount or amount <= 0 then return end
     Stats[name] = (Stats[name] or 0) + amount
 end
 
 -- Backpack + equipped tools
 local function scanTools()
-    local function readTools(container)
+    local function readContainer(container)
         if not container then return end
         for _, child in ipairs(container:GetChildren()) do
             if child:IsA("Tool") then
@@ -58,49 +59,74 @@ local function scanTools()
             end
         end
     end
-    readTools(LP:FindFirstChildOfClass("Backpack"))
-    readTools(LP.Character)
+    readContainer(LP:FindFirstChildOfClass("Backpack"))
+    readContainer(LP.Character)
 end
 
--- Heuristic GUI scan: find inventory frames, read TextLabels with "name" + "xN"/"N"
-local function scanGui()
-    local pg = LP:FindFirstChildOfClass("PlayerGui")
-    if not pg then return end
+-- read name + quantity from a single slot button
+local function readSlot(slot)
+    local name, qty
 
-    local function walk(obj, depth, inInv)
-        if depth > Config.MaxScanDepth then return end
-        local isInv = inInv or (obj:IsA("GuiObject") and matchesKeyword(obj.Name))
-        if isInv and obj:IsA("GuiObject") and obj.Visible then
-            for _, d in ipairs(obj:GetDescendants()) do
-                if d:IsA("TextLabel") and d.Visible and d.Text ~= "" then
-                    local name, qty = nil, nil
-                    local q = string.match(d.Text, "[xX]%s*(%d+)") or string.match(d.Text, "^(%d+)$")
-                    if q then
-                        qty = tonumber(q)
-                        local sibling = d.Parent and d.Parent:FindFirstChildWhichIsA("TextLabel")
-                        if sibling and sibling ~= d and sibling.Text ~= "" and not string.match(sibling.Text, "^[xX%d%s]+$") then
-                            name = sibling.Text
-                        end
-                    end
-                    if name and qty then addItem(name, qty) end
-                end
+    for _, attr in ipairs(Config.NameAttributes) do
+        local v = slot:GetAttribute(attr)
+        if v and trim(v) ~= "" then name = trim(v) break end
+    end
+
+    local qtyAttr = slot:GetAttribute("Amount") or slot:GetAttribute("Count")
+    if qtyAttr then qty = tonumber(qtyAttr) end
+
+    for _, d in ipairs(slot:GetDescendants()) do
+        if d:IsA("TextLabel") and d.Visible and d.Text ~= "" then
+            local isNum, num = isQuantity(d.Text)
+            if isNum and not qty then
+                qty = num
+            elseif not isNum and not name then
+                name = trim(d.Text)
             end
-        end
-        for _, child in ipairs(obj:GetChildren()) do
-            walk(child, depth + 1, isInv)
         end
     end
 
-    for _, gui in ipairs(pg:GetChildren()) do
-        walk(gui, 0, false)
+    if not name then name = slot.Name end
+    return name, qty
+end
+
+-- find inventory grid: a container holding several same-size visible buttons
+local function findGrids(root, out, depth)
+    depth = depth or 0
+    if depth > Config.MaxScanDepth then return out end
+
+    local buttons = {}
+    for _, c in ipairs(root:GetChildren()) do
+        if c:IsA("GuiButton") and c.Visible then
+            table.insert(buttons, c)
+        end
+    end
+    if #buttons >= Config.MinSlots then
+        table.insert(out, { container = root, slots = buttons })
+    end
+
+    for _, c in ipairs(root:GetChildren()) do
+        findGrids(c, out, depth + 1)
+    end
+    return out
+end
+
+local function scanGrids()
+    local pg = LP:FindFirstChildOfClass("PlayerGui")
+    if not pg then return end
+
+    for _, grid in ipairs(findGrids(pg, {}, 0)) do
+        for _, slot in ipairs(grid.slots) do
+            local name, qty = readSlot(slot)
+            if name and qty then addItem(name, qty) end
+        end
     end
 end
 
 local function refreshStats()
     Stats = {}
     scanTools()
-    scanGui()
-    -- -- FILL: if Growblox keeps items in a leaderstats/data folder, read it here
+    scanGrids()
 end
 
 -- UI
