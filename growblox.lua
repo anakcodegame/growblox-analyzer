@@ -1,4 +1,4 @@
--- Azzl Charkk | MAIN v0.1 | Performance r1
+-- Azzl Charkk | MAIN v0.2 | Performance r1
 local G = _G
 if type(getgenv) == "function" then
     local ok, environment = pcall(getgenv)
@@ -14,7 +14,7 @@ for _, key in ipairs({ "__KzoyzOpus", "__GTFarm", "__AzzlCharkkTest" }) do
     G[key] = nil
 end
 
-local Session = { Version = "0.1" }
+local Session = { Version = "0.2" }
 G.__KzoyzOpus = Session
 local function alive()
     return G.__KzoyzOpus == Session and not Session.Failed and not Session.Closed
@@ -24,7 +24,7 @@ end
 do (function()
     local gui, label
     local stageAt, dismissed = os.clock(), false
-    Session.Stage = "Memulai Azzl Charkk v0.1"
+    Session.Stage = "Memulai Azzl Charkk v0.2"
 
     function Session.GuiParent(fallback)
         if not fallback then
@@ -77,7 +77,7 @@ do (function()
                 close.Text, close.Parent = "X", frame
                 close.MouseButton1Click:Connect(function() Session.CloseBoot() end)
             end
-            label.Text = "AZZL CHARKK v0.1\n" .. tostring(message):sub(1, 1100)
+            label.Text = "AZZL CHARKK v0.2\n" .. tostring(message):sub(1, 1100)
         end)
     end
 
@@ -10286,7 +10286,7 @@ Session.Report("Membuat menu Azzl charkk")
 local Window = I18N.wrap(WindUI:CreateWindow({
     Title = "Azzl charkk",
     Icon = "sprout",
-    Author = "v0.1 | Main",
+    Author = "v0.2 | Main",
     Folder = "KzoyzOpus",
     Size = UDim2.fromOffset(640, 380),
     Theme = "Dark",
@@ -14056,7 +14056,7 @@ do
 end
 
 task.spawn(function()
-    reconnect("Azzl charkk v0.1")
+    reconnect("Azzl charkk v0.2")
     -- Penjaga dari config dinyalakan setelah data pemain ketemu
     -- (supaya pemain yang sudah ada dicatat dulu)
     if Config.saved("Penjaga", "On") == true and alive() then
