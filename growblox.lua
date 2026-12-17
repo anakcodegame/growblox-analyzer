@@ -489,7 +489,7 @@ State.Take = {
 }
 
 function State.Take.ItemId()
-    return State.Take.Id or State.SelectedId
+    return State.SelectedId
 end
 
 function State.Take.CanRun()
@@ -3157,7 +3157,7 @@ local function updateStatus()
             and ("\nAlasan berhenti: " .. State.FarmError) or "")
         .. (State.WorkReason and ("\nCollect sebelum break: " .. State.WorkReason) or "")
         .. (State.DropError and ("\nDrop seed: " .. State.DropError) or "")
-        .. (State.Take.Enabled and ("\nAuto Take: " .. tostring(State.Take.Status)) or "")
+        .. ("\nAuto Take: " .. (State.Take.Enabled and tostring(State.Take.Status) or "MATI"))
     if txt == lastStatusText then return end
     lastStatusText = txt
     task.defer(function()
@@ -3726,6 +3726,10 @@ local function farmLoop(runId)
                 stopFarm("Auto Take: block habis, ambil block dulu")
                 task.spawn(State.Take.Run)
                 return
+            end
+            if State.Take.Enabled and not State.Take.CanRun() and (outOfBlock or (doPlace and sel and invCount(sel) <= 0)) then
+                State.Take.Status = "belum siap: isi koordinat block dulu"
+                notify("Auto Take", "Belum jalan: simpan koordinat block dulu (dan pilih block di Pilih Block)", 5)
             end
             if outOfBlock or (doPlace and sel and invCount(sel) <= 0) then
                 stopFarm("Block " .. itemName(sel) .. " di inventori habis"); return
@@ -10842,37 +10846,6 @@ safe(function()
             State.Take.BlockPos = nil
             notify("Auto Take", "Koordinat block dihapus", 3)
         end,
-    })
-end)
-
-safe(function()
-    UI.TakeDD = TakeBox:Dropdown({
-        Title = "Block yang diambil",
-        Desc = "Ambil dari inventori (hanya item yang bisa di-place)",
-        Values = inventoryLabels(),
-        Callback = function(opt)
-            if type(opt) == "table" then opt = opt[1] end
-            opt = tostring(opt or "")
-            local id = tonumber(string.match(opt, "%[(%d+)%]$"))
-            if not id then
-                local clean = opt:gsub("%.%.%.$", "")
-                for _, cand in ipairs(placeableIds()) do
-                    local nm = itemName(cand)
-                    if nm == clean or (#clean > 0 and nm:sub(1, #clean) == clean) then id = cand break end
-                end
-            end
-            if id then
-                State.Take.Id = id
-                notify("Auto Take", "Block dipilih: " .. itemName(id), 3)
-            end
-        end,
-    })
-end)
-
-safe(function()
-    TakeBox:Button({
-        Title = "Refresh daftar block",
-        Callback = function() UI.ddRefresh(UI.TakeDD, inventoryLabels()) end,
     })
 end)
 
