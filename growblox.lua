@@ -1,4 +1,4 @@
--- Azzl Charkk | MAIN v0.1 | Performance r1
+-- Azzl Charkk | MAIN v5.9.27 | Performance r1
 local G = _G
 if type(getgenv) == "function" then
     local ok, environment = pcall(getgenv)
@@ -14,7 +14,7 @@ for _, key in ipairs({ "__KzoyzOpus", "__GTFarm", "__AzzlCharkkTest" }) do
     G[key] = nil
 end
 
-local Session = { Version = "0.1" }
+local Session = { Version = "5.9.27" }
 G.__KzoyzOpus = Session
 local function alive()
     return G.__KzoyzOpus == Session and not Session.Failed and not Session.Closed
@@ -24,7 +24,7 @@ end
 do (function()
     local gui, label
     local stageAt, dismissed = os.clock(), false
-    Session.Stage = "Memulai Azzl Charkk v0.1"
+    Session.Stage = "Memulai Azzl Charkk v5.9.27"
 
     function Session.GuiParent(fallback)
         if not fallback then
@@ -77,7 +77,7 @@ do (function()
                 close.Text, close.Parent = "X", frame
                 close.MouseButton1Click:Connect(function() Session.CloseBoot() end)
             end
-            label.Text = "AZZL CHARKK v0.1\n" .. tostring(message):sub(1, 1100)
+            label.Text = "AZZL CHARKK v5.9.27\n" .. tostring(message):sub(1, 1100)
         end)
     end
 
@@ -478,7 +478,7 @@ local State = {
 -- ===== AUTO TAKE (ambil block lalu kembali ke posisi break) =====
 -- Alur: block Auto Farm habis -> PNB berhenti -> jalan ke koordinat block -> pungut block
 --       -> jalan ke koordinat break -> PNB nyala lagi
-local AutoTake = {
+State.Take = {
     Enabled = false,      -- master on/off
     Id = nil,             -- block yang diambil
     BlockPos = nil,       -- koordinat ambil block {x,y}
@@ -488,13 +488,13 @@ local AutoTake = {
     Status = "-",
 }
 
-function AutoTake.ItemId()
-    return AutoTake.Id or State.SelectedId
+function State.Take.ItemId()
+    return State.Take.Id or State.SelectedId
 end
 
-function AutoTake.CanRun()
-    return AutoTake.Enabled and AutoTake.ItemId() ~= nil
-        and AutoTake.BlockPos ~= nil
+function State.Take.CanRun()
+    return State.Take.Enabled and State.Take.ItemId() ~= nil
+        and State.Take.BlockPos ~= nil
 end
 
 local Misc = {
@@ -1838,4 +1838,4 @@ end
 -- mengubah isi tas. Ini juga bekerja ketika getgc() tidak mengekspos tabel game.
 function Refs.findInventory(roots, limit)
     limit = limit or 1200
-    local queue, seen, curso
+    loca
