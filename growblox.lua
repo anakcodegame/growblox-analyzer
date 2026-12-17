@@ -487,8 +487,12 @@ local AutoTake = {
     Status = "-",
 }
 
+function AutoTake.ItemId()
+    return AutoTake.Id or State.SelectedId
+end
+
 function AutoTake.CanRun()
-    return AutoTake.Enabled and AutoTake.Id ~= nil
+    return AutoTake.Enabled and AutoTake.ItemId() ~= nil
         and AutoTake.BlockPos ~= nil and AutoTake.BreakPos ~= nil
 end
 
@@ -3150,6 +3154,7 @@ local function updateStatus()
             and ("\nAlasan berhenti: " .. State.FarmError) or "")
         .. (State.WorkReason and ("\nCollect sebelum break: " .. State.WorkReason) or "")
         .. (State.DropError and ("\nDrop seed: " .. State.DropError) or "")
+        .. (AutoTake.Enabled and ("\nAuto Take: " .. tostring(AutoTake.Status)) or "")
     if txt == lastStatusText then return end
     lastStatusText = txt
     task.defer(function()
@@ -10757,7 +10762,7 @@ end)
 
 -- ===== AUTO TAKE: LOGIC =====
 AutoTake.Refill = function(live)
-    local id = AutoTake.Id
+    local id = AutoTake.ItemId()
     local w = Refs.World
     if not (w and AutoTake.CanRun()) then return false end
     -- walkTo butuh input karakter terpasang (sama seperti Pabrik / Vending / Build)
@@ -10863,8 +10868,19 @@ safe(function()
         Values = inventoryLabels(),
         Callback = function(opt)
             if type(opt) == "table" then opt = opt[1] end
-            local id = tonumber(string.match(opt or "", "%[(%d+)%]$"))
-            if id then AutoTake.Id = id end
+            opt = tostring(opt or "")
+            local id = tonumber(string.match(opt, "%[(%d+)%]$"))
+            if not id then
+                local clean = opt:gsub("%.%.%.$", "")
+                for _, cand in ipairs(placeableIds()) do
+                    local nm = itemName(cand)
+                    if nm == clean or (#clean > 0 and nm:sub(1, #clean) == clean) then id = cand break end
+                end
+            end
+            if id then
+                AutoTake.Id = id
+                notify("Auto Take", "Block dipilih: " .. itemName(id), 3)
+            end
         end,
     })
 end)
