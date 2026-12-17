@@ -475,6 +475,23 @@ local State = {
     DropPause = false,            -- Auto Farm dijeda sementara (sedang pergi drop)
 }
 
+-- ===== AUTO TAKE (ambil block lalu kembali ke posisi break) =====
+local AutoTake = {
+    Enabled = false,      -- master on/off (toggle 4)
+    Id = nil,             -- block yang diambil (toggle 3)
+    BlockPos = nil,       -- koordinat ambil block {x,y} (toggle 1)
+    BreakPos = nil,       -- koordinat break {x,y} (toggle 2)
+    StopPNB = true,       -- toggle 6: matikan Auto Farm saat ambil block
+    RestartPNB = true,    -- toggle 5: nyalakan Auto Farm lagi setelah ambil block
+    Restart = false,      -- internal: nyalakan lagi setelah Run selesai
+    Status = "-",
+}
+
+function AutoTake.CanRun()
+    return AutoTake.Enabled and AutoTake.Id ~= nil
+        and AutoTake.BlockPos ~= nil and AutoTake.BreakPos ~= nil
+end
+
 local Misc = {
     Speed = 100,      -- walkspeed % (100 = normal)
     InfJump = false,
@@ -3695,6 +3712,18 @@ local function farmLoop(runId)
         if State.DropPause then continue end
         if not acted then
             local sel = farmBlock()
+            if (outOfBlock or (doPlace and sel and invCount(sel) <= 0)) and AutoTake.CanRun() then
+                if AutoTake.StopPNB then
+                    AutoTake.Restart = AutoTake.RestartPNB
+                    stopFarm("Auto Take: block habis, PNB dimatikan untuk ambil block")
+                    task.spawn(AutoTake.Run)
+                    return
+                end
+                if AutoTake.Refill(live) then
+                    State.Cycles = State.Cycles + 1
+                    continue
+                end
+            end
             if outOfBlock or (doPlace and sel and invCount(sel) <= 0) then
                 stopFarm("Block " .. itemName(sel) .. " di inventori habis"); return
             end
@@ -10732,6 +10761,131 @@ safe(function()
     })
 end)
 
+-- ===== AUTO TAKE: LOGIC =====
+-- Ambil block dari koordinat block (pungut drop block yang dipilih), lalu balik ke koordinat break
+AutoTake.Refill = function(live)
+    local id = AutoTake.Id
+    local w = Refs.World
+    if not (w and AutoTake.CanRun()) then return false end
+    local function here()
+        return alive() and Refs.World == w and (live == nil or live())
+    end
+    local before = invCount(id)
+    AutoTake.Status = ("Ambil %s di (%d,%d)"):format(itemName(id), AutoTake.BlockPos.x, AutoTake.BlockPos.y)
+    State.LastAction = AutoTake.Status
+    updateStatus()
+    walkTo(AutoTake.BlockPos.x, AutoTake.BlockPos.y, 30, function() return not here() end)
+    local t0 = os.clock()
+    while here() and invCount(id) <= before and os.clock() - t0 < 20 do
+        Move.fetchDrops(here, 6, function(d) return d.id == id end, 4)
+        if invCount(id) > before then break end
+        task.wait(0.3)
+    end
+    local got = invCount(id) - before
+    if here() then
+        walkTo(AutoTake.BreakPos.x, AutoTake.BreakPos.y, 30, function() return not here() end)
+    end
+    AutoTake.Status = got > 0 and ("Auto Take +%d"):format(got) or "Auto Take: block tidak dapat"
+    State.LastAction = AutoTake.Status
+    updateStatus()
+    return got > 0
+end
+
+-- Dipanggil setelah Auto Farm sudah dihentikan (StopPNB)
+AutoTake.Run = function()
+    local ok, got = pcall(AutoTake.Refill, function() return alive() end)
+    if ok and got and AutoTake.Restart and AutoTake.Enabled then
+        AutoTake.Restart = false
+        startFarm()
+    end
+end
+
+-- ===== AUTO TAKE: UI =====
+local TakeBox = nil
+safe(function()
+    TakeBox = box(FarmTab, "Auto Take", false)
+end)
+
+safe(function()
+    TakeBox:Button({
+        Title = "Simpan koordinat block",
+        Desc = "Berdiri di tempat ambil block, lalu tekan",
+        Callback = function()
+            local x, y = getPlayerTile()
+            if not x then notify("Auto Take", "Posisi karakter belum kebaca", 4) return end
+            AutoTake.BlockPos = { x = x, y = y }
+            notify("Auto Take", ("Koordinat block disimpan (%d,%d)"):format(x, y), 4)
+        end,
+    })
+end)
+
+safe(function()
+    TakeBox:Button({
+        Title = "Simpan koordinat break",
+        Desc = "Berdiri di posisi farm, tempat balik setelah ambil block",
+        Callback = function()
+            local x, y = getPlayerTile()
+            if not x then notify("Auto Take", "Posisi karakter belum kebaca", 4) return end
+            AutoTake.BreakPos = { x = x, y = y }
+            notify("Auto Take", ("Koordinat break disimpan (%d,%d)"):format(x, y), 4)
+        end,
+    })
+end)
+
+safe(function()
+    UI.TakeDD = TakeBox:Dropdown({
+        Title = "Block yang diambil",
+        Desc = "Ambil dari inventori (hanya item yang bisa di-place)",
+        Values = inventoryLabels(),
+        Callback = function(opt)
+            if type(opt) == "table" then opt = opt[1] end
+            local id = tonumber(string.match(opt or "", "%[(%d+)%]$"))
+            if id then AutoTake.Id = id end
+        end,
+    })
+end)
+
+safe(function()
+    TakeBox:Button({
+        Title = "Refresh daftar block",
+        Callback = function() UI.ddRefresh(UI.TakeDD, inventoryLabels()) end,
+    })
+end)
+
+safe(function()
+    TakeBox:Toggle({
+        Title = "Auto Take",
+        Desc = "Saat block di Auto Farm habis, ambil block lalu balik ke koordinat break",
+        Value = false,
+        Callback = function(on)
+            if on and not AutoTake.CanRun() then
+                notify("Auto Take", "Isi block, koordinat block, dan koordinat break dulu", 5)
+                AutoTake.Enabled = false
+                return
+            end
+            AutoTake.Enabled = on
+        end,
+    })
+end)
+
+safe(function()
+    TakeBox:Toggle({
+        Title = "Nyalakan PNB lagi setelah ambil",
+        Desc = "Setelah ambil block, Auto Farm otomatis nyala lagi",
+        Value = AutoTake.RestartPNB,
+        Callback = function(on) AutoTake.RestartPNB = on end,
+    })
+end)
+
+safe(function()
+    TakeBox:Toggle({
+        Title = "Matikan PNB saat ambil block",
+        Desc = "Auto Farm berhenti dulu selama proses ambil block",
+        Value = AutoTake.StopPNB,
+        Callback = function(on) AutoTake.StopPNB = on end,
+    })
+end)
+
 -- ===== PENGATURAN: KARAKTER =====
 local MiscTab = Box.SetChar
 
@@ -14048,3 +14202,4 @@ end, function(message)
     return tostring(message)
 end)
 if not startupOk then Session.FailStartup(startupError) end
+-- @akiranull
